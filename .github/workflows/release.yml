@@ -71,9 +71,10 @@ jobs:
 
       - name: version.json
         run: |
+          SUM=$(sha256sum web.zip | cut -d' ' -f1)
           jq -n --arg tag "$TAG" --argjson web "$WEB_VERSION" --argjson native "$NATIVE_VERSION" \
-                --arg notes "$(git log -1 --pretty=%s)" \
-                '{tag:$tag, web:$web, native:$native, notes:$notes}' > version.json
+                --arg notes "$(git log -1 --pretty=%s)" --arg checksum "$SUM" \
+                '{tag:$tag, web:$web, native:$native, checksum:$checksum, notes:$notes}' > version.json
           cat version.json
 
       - uses: softprops/action-gh-release@v2

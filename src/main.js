@@ -606,7 +606,7 @@ function renderSettings(el) {
       <div class="setrow"><div class="tx"><b>Работно време</b></div><input class="time" type="number" id="eF" min="5" max="22" value="${S.eyesFrom}" style="width:64px"> – <input class="time" type="number" id="eT" min="6" max="23" value="${S.eyesTo}" style="width:64px"></div>
     </div></div>
     <div class="sect st"><span class="eyebrow">Обновления</span><div class="list">
-      <div class="upd"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div class="tx" style="display:grid;gap:2px"><b>Версия ${NATIVE_VERSION}.${WEB_VERSION}</b><span class="small muted" id="uSt"></span></div>
+      <div class="upd"><div class="updrow"><div class="tx"><b>Версия ${NATIVE_VERSION}.${WEB_VERSION}</b><span class="small muted" id="uSt"></span></div>
         <button class="btn sm press" type="button" id="uBtn">${I.update}Провери</button></div><div class="bar" id="uBar" hidden><i></i></div></div>
       <label class="setrow"><div class="tx"><b>Проверявай автоматично</b><span>При всяко отваряне. Малките обновления се свалят сами.</span></div><input class="switch" type="checkbox" data-set="autoUpd" ${S.autoUpd ? 'checked' : ''}></label>
       <div class="setrow"><div class="tx"><b>Всички издания</b><span>github.com/ivo831012/tiha-pauza</span></div><button class="btn ghost sm press" type="button" id="uRel">Отвори</button></div>

@@ -357,3 +357,7 @@ body.running .tabbar{transform:translate(-50%,140%);opacity:0}
 .eyesteps i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .3s,transform .3s}
 .eyesteps i.done{background:var(--accent);opacity:.5}
 .eyesteps i.on{background:var(--accent);transform:scale(1.4)}
+
+.updrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+.updrow .tx{display:grid;gap:2px;flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.updrow .btn{flex:none}

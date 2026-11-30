@@ -125,7 +125,8 @@ export async function checkUpdate() {
     if (m.native > nativeLocal) { upd.state = 'apk'; emit(); return upd; }
     if (m.native === nativeLocal && m.web > WEB_VERSION) {
       upd.state = 'downloading'; upd.progress = 0; emit();
-      const b = await CapacitorUpdater.download({ url: `${REL}/download/${m.tag}/web.zip`, version: String(m.web) });
+      if (!m.checksum) throw new Error('Изданието няма контролна сума');
+      const b = await CapacitorUpdater.download({ url: `${REL}/download/${m.tag}/web.zip`, version: `${m.native}.${m.web}.0`, checksum: m.checksum });
       upd.bundle = b;
       await CapacitorUpdater.next({ id: b.id });
       upd.state = 'ready'; emit(); return upd;
