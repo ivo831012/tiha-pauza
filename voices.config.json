@@ -1,0 +1,4 @@
+[
+  { "id": "kalina", "name": "Калина", "desc": "Женски глас · Microsoft Azure", "engine": "azure", "voice": "bg-BG-KalinaNeural", "rate": "-8%" },
+  { "id": "borislav", "name": "Борислав", "desc": "Мъжки глас · Microsoft Azure", "engine": "azure", "voice": "bg-BG-BorislavNeural", "rate": "-8%" }
+]

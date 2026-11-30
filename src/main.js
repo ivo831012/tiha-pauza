@@ -1,9 +1,11 @@
-import { PATTERNS, PHASE, SCALE, MEDIT, MEDIT_OUTRO, EYES, STRETCH, GROUND, MOODS, TIPS } from './content.js';
+import { PATTERNS, PHASE, MEDIT, MEDIT_OUTRO, EYES, STRETCH, GROUND, GROUND_SAY, METTA_SAY, SAY, MOODS, TIPS } from './content.js';
 import {
-  isNative, WEB_VERSION, NATIVE_VERSION, store, S, saveS, ac, bell, tone, tapHaptic, breathHaptic, testVibration,
-  voice, checkVoice, say, hush, installVoice, awake, syncReminders, onReminderTap, onBack, minimize, onResume,
+  isNative, WEB_VERSION, NATIVE_VERSION, store, S, saveS, ac, bell, tone, tapHaptic, breathHaptic, cueHaptic, testVibration,
+  awake, syncReminders, onReminderTap, onBack, minimize, onResume,
   upd, onUpd, appReady, checkUpdate, applyUpdate, openApkDownload, openReleases,
 } from './native.js';
+import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE } from './voice.js';
+import { ANIMS, createBreathCanvas, demoState } from './anim.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -49,8 +51,35 @@ document.addEventListener('pointerdown', e => {
 }, { passive: true });
 
 /* ---------- theme ---------- */
-function applyTheme() { if (S.theme === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', S.theme); }
-applyTheme();
+const PALETTES = [
+  { id: 'auto', name: 'Автоматично', desc: 'Нощ и мед на тъмно, Светло и топло на светло', sw: ['#0F121A', '#E3A85E', '#F7F3EE', '#D2845C'] },
+  { id: 'honey', name: 'Нощ и мед', desc: 'Тъмно синьо-черно, кехлибар', sw: ['#0F121A', '#181D28', '#E3A85E', '#F4D29A'] },
+  { id: 'indigo', name: 'Индиго и лавандула', desc: 'Синьо-виолетово, лилав', sw: ['#13112A', '#1D1A3A', '#B9A8F4', '#E3DAFF'] },
+  { id: 'sky', name: 'Графит и небе', desc: 'Тъмно сиво, небесносиньо', sw: ['#141618', '#1D2023', '#9DC8F1', '#D6EAFB'] },
+  { id: 'peach', name: 'Светло и топло', desc: 'Светъл фон, праскова', sw: ['#F7F3EE', '#FFFFFF', '#D2845C', '#F2C3A6'] },
+];
+const recolorFns = new Set();
+function applyPalette() {
+  if (S.theme) delete S.theme;
+  document.documentElement.setAttribute('data-palette', PALETTES.some(p => p.id === S.palette) ? S.palette : 'auto');
+  requestAnimationFrame(() => recolorFns.forEach(f => f()));
+}
+applyPalette();
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => recolorFns.forEach(f => f()));
+
+/* ---------- bottom sheet ---------- */
+const sheetBg = document.createElement('div'); sheetBg.className = 'sheet-bg';
+const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.setAttribute('role', 'dialog');
+document.body.append(sheetBg, sheet);
+let sheetClose = null;
+function openSheet(html, bind, onClose) {
+  sheet.innerHTML = `<div class="grab"></div><div class="sheet-in">${html}</div>`; bind(sheet);
+  sheetClose = onClose || null; requestAnimationFrame(() => { sheetBg.classList.add('open'); sheet.classList.add('open'); });
+}
+function closeSheet() { if (!sheet.classList.contains('open')) return false; sheet.classList.remove('open'); sheetBg.classList.remove('open'); const f = sheetClose; sheetClose = null; f && f(); return true; }
+sheetBg.onclick = closeSheet;
+let sy = null; sheet.addEventListener('touchstart', e => { sy = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+sheet.addEventListener('touchmove', e => { if (sy != null && e.touches[0].clientY - sy > 70) { sy = null; closeSheet(); } }, { passive: true });
 
 /* ---------- toast ---------- */
 let toastT;
@@ -62,8 +91,9 @@ function toast(text, btn, fn, ms = 4000) {
 
 /* ---------- active session ---------- */
 let active = null;
-function stopActive() { if (active) { const a = active; active = null; a.stop(); } hush(); awake(false); }
-function beginSession() { ac(); awake(true); }
+function stopActive() { if (active) { const a = active; active = null; a.stop(); } hush(); awake(false); document.body.classList.remove('running'); }
+function beginSession() { ac(); awake(true); document.body.classList.add('running'); }
+function endSession() { active = null; awake(false); document.body.classList.remove('running'); }
 
 /* ---------- log ---------- */
 function logSession(sec) {
@@ -110,12 +140,12 @@ function closeSub(instant) {
 const backBtn = () => `<button class="back press" type="button" data-back>${I.back}<span>Назад</span></button>`;
 document.addEventListener('click', e => { if (e.target.closest('[data-back]')) closeSub(); });
 
-onBack(() => { if (sub) closeSub(); else if (active) stopActive(); else if (tab !== 'today') goTab('today'); else minimize(); });
+onBack(() => { if (closeSheet()) return; if (sub) closeSub(); else if (active) stopActive(); else if (tab !== 'today') goTab('today'); else minimize(); });
 
 /* =================================================================== TODAY */
 const QUICK = [
   ['sigh', 'Напрегнат съм', '1 мин · дишане', I.wave],
-  ['eyes', 'Цял ден на екран', '3 мин · очи', I.monitor],
+  ['eyes', 'Цял ден на екран', '3½ мин · очи', I.monitor],
   ['stretch', 'Схванат врат', '4 мин · тяло', I.stretch],
   ['medit', 'Много мисли', '5 мин · ум', I.meditate],
   ['ground', 'Тревожно ми е', '2 мин · сетива', I.ground],
@@ -154,35 +184,59 @@ function renderToday(v) {
 }
 
 /* =================================================================== BREATHE */
-const bSel = { pat: store.get('tp.bpat', 'box'), dur: 3 };
+const bSel = { pat: store.get('tp.bpat', 'box'), dur: store.get('tp.bdur', 3) };
 const B_DURS = [[1, '1 мин'], ['c4', '4 цикъла'], [3, '3 мин'], [5, '5 мин'], [10, '10 мин']];
+const durLabel = d => (d === 'c4' ? '4 цикъла' : d + ' мин');
+const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+const bRun = { running: false, i: 0, start: 0, dur: 1, b0: 0.2, b1: 0.2, phases: PATTERNS[0].ph };
+function breathState(t) {
+  if (!bRun.running) { const b = 0.22 + 0.1 * Math.sin(t * 0.55); return { b, i: 0, f: 0, phases: bRun.phases, running: false }; }
+  const f = Math.min(1, Math.max(0, (performance.now() - bRun.start) / (bRun.dur * 1000)));
+  return { b: bRun.b0 + (bRun.b1 - bRun.b0) * ease(f), i: bRun.i, f, phases: bRun.phases, running: true };
+}
+let bCanvas = null;
+function mountCanvas(cv) {
+  if (bCanvas) { recolorFns.delete(bCanvas.recolor); bCanvas.destroy(); }
+  bCanvas = createBreathCanvas(cv, breathState, () => S.anim); recolorFns.add(bCanvas.recolor);
+}
+const fabHTML = id => `<button class="fab press" type="button" id="${id}" aria-label="Започни">${I.play.replace('<svg', '<svg class="i-play"')}${I.stop.replace('<svg', '<svg class="i-stop"')}</button>`;
+const chevDown = I.chev;
 function renderBreathe(v) {
-  const p = PATTERNS.find(x => x.id === bSel.pat);
+  const p = PATTERNS.find(x => x.id === bSel.pat) || PATTERNS[0];
   if (bSel.dur === 'c4' && p.id !== '478') bSel.dur = 3;
+  bRun.phases = p.ph; bRun.running = false;
   v.innerHTML = `<div class="view-in">
-    <header class="head st"><span class="eyebrow">Дишане</span><h1>Следвай кръга</h1></header>
-    <div class="pcards st" id="bPats">${PATTERNS.map(x => `<button class="pcard press" type="button" data-p="${x.id}" aria-pressed="${x.id === p.id}"><span class="rhythm">${x.ph.map(y => String(y[1]).replace('.', ',')).join(' · ')}</span><b>${x.name}</b><span>${x.tag}</span></button>`).join('')}</div>
+    <header class="head st hide-on-run"><span class="eyebrow">Дишане</span><h1>${esc(p.tag)}</h1></header>
+    <button class="pill press st hide-on-run" type="button" id="bPill">${esc(p.name)} · ${durLabel(bSel.dur)} ${chevDown}</button>
     <div class="stage st">
-      <div class="orb idle" id="orb"><div class="halo"></div><div class="ring"></div><div class="core"></div>
-        <div class="label"><span class="ph" id="bPh">Готов ли си?</span><span class="cnt" id="bCnt"></span></div></div>
-      <div class="dots" id="bDots">${p.ph.map(x => `<span>${PHASE[x[0]]} ${String(x[1]).replace('.', ',')}</span>`).join('')}</div>
+      <div class="breath"><canvas id="bCv"></canvas></div>
+      <div class="phase"><span class="ph" id="bPh">Готов ли си?</span><span class="cnt" id="bCnt">&nbsp;</span></div>
       <div class="progress"><i id="bBar"></i></div>
-      <div class="chips wrap" style="justify-content:center" id="bDur">${B_DURS.filter(d => d[0] !== 'c4' || p.id === '478').map(d => `<button class="chip press" type="button" data-d="${d[0]}" aria-pressed="${d[0] === bSel.dur}">${d[1]}</button>`).join('')}</div>
       <div class="fab-row">
         <button class="iconbtn press" type="button" data-tog="voice" aria-label="Глас" aria-pressed="${S.voice}">${I.voice}</button>
-        <button class="fab press" type="button" id="bGo" aria-label="Започни">${I.play.replace('<svg', '<svg class="i-play"')}${I.stop.replace('<svg', '<svg class="i-stop"')}</button>
+        ${fabHTML('bGo')}
         <button class="iconbtn press" type="button" data-tog="vib" aria-label="Вибрация" aria-pressed="${S.vib}">${I.vib}</button>
       </div>
       <p class="small muted center num" id="bLeft">&nbsp;</p>
-      <p class="small muted center" style="max-width:40ch">${esc(p.desc)}</p>
+      <p class="small muted center hide-on-run" style="max-width:40ch">${esc(p.desc)}</p>
     </div>
-    <p class="note st">Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.</p>
+    <p class="note st hide-on-run">Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.</p>
   </div>`;
-  $$('[data-p]', v).forEach(b => b.onclick = () => { stopActive(); bSel.pat = b.dataset.p; store.set('tp.bpat', bSel.pat); const sl = $('#bPats', v).scrollLeft; renderBreathe(v); $('#bPats', v).scrollLeft = sl; });
-  $$('[data-d]', v).forEach(b => b.onclick = () => { stopActive(); bSel.dur = b.dataset.d === 'c4' ? 'c4' : +b.dataset.d; $$('[data-d]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  mountCanvas($('#bCv', v));
   bindToggles(v);
-  const sel = $('[data-p][aria-pressed="true"]', v); if (sel) requestAnimationFrame(() => sel.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  $('#bPill', v).onclick = () => openBreathSheet(v);
   $('#bGo', v).onclick = () => { if (active && active.kind === 'breathe') { stopActive(); return; } stopActive(); runBreath(v); };
+}
+function openBreathSheet(v) {
+  const draw = () => `<span class="eyebrow">Техника</span><div class="opts">${PATTERNS.map(x => `<button class="opt press" type="button" data-p="${x.id}" aria-pressed="${x.id === bSel.pat}"><span class="mark"></span><span class="tx"><b>${esc(x.name)}</b><span>${esc(x.tag)}</span></span><span class="rh">${x.ph.map(y => String(y[1]).replace('.', ',')).join(' · ')}</span></button>`).join('')}</div>
+    <span class="eyebrow">Продължителност</span><div class="chips wrap">${B_DURS.filter(d => d[0] !== 'c4' || bSel.pat === '478').map(d => `<button class="chip press" type="button" data-d="${d[0]}" aria-pressed="${d[0] === bSel.dur}">${d[1]}</button>`).join('')}</div>
+    <button class="btn press" type="button" id="shDone">Готово</button>`;
+  const bind = el => {
+    $$('[data-p]', el).forEach(b => b.onclick = () => { bSel.pat = b.dataset.p; if (bSel.dur === 'c4' && bSel.pat !== '478') bSel.dur = 3; store.set('tp.bpat', bSel.pat); $('.sheet-in', el).innerHTML = draw(); bind(el); });
+    $$('[data-d]', el).forEach(b => b.onclick = () => { bSel.dur = b.dataset.d === 'c4' ? 'c4' : +b.dataset.d; store.set('tp.bdur', bSel.dur); $$('[data-d]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    $('#shDone', el).onclick = closeSheet;
+  };
+  openSheet(draw(), bind, () => renderBreathe(v));
 }
 function bindToggles(root) {
   $$('[data-tog]', root).forEach(b => b.onclick = () => {
@@ -193,22 +247,25 @@ function bindToggles(root) {
   });
 }
 function runBreath(v) {
-  const p = PATTERNS.find(x => x.id === bSel.pat), orb = $('#orb', v), cl = p.ph.reduce((a, x) => a + x[1], 0);
+  const p = PATTERNS.find(x => x.id === bSel.pat) || PATTERNS[0], cl = p.ph.reduce((a, x) => a + x[1], 0);
   const total = bSel.dur === 'c4' ? cl * 4 : Math.max(cl, Math.round((bSel.dur * 60) / cl) * cl);
+  const hasIn2 = p.ph.some(x => x[0] === 'in2');
   let i = 0, cyc = 0, t0 = 0, phaseEnd = 0, to = null, iv = null, stopped = false;
-  const dots = $$('#bDots span', v), go = $('#bGo', v);
-  go.classList.add('on'); go.setAttribute('aria-label', 'Спри'); orb.classList.remove('idle'); beginSession();
-  const setOrb = (s, d) => { orb.style.setProperty('--d', d + 's'); orb.style.setProperty('--s', s); };
+  const go = $('#bGo', v);
+  go.classList.add('on'); go.setAttribute('aria-label', 'Спри'); v.classList.add('focus'); beginSession();
+  const cur = () => breathState(0).b;
+  const setPhase = (k, s, idx) => {
+    const b0 = cur(), target = k === 'in' ? (hasIn2 ? 0.82 : 1) : k === 'in2' ? 1 : k === 'hold' ? b0 : 0;
+    Object.assign(bRun, { running: true, i: idx, start: performance.now(), dur: s, b0, b1: target });
+  };
   function next() {
     if (stopped) return;
     if (i === 0) { if ((performance.now() - t0) / 1000 >= total - 0.2) return finish(true); cyc++; }
     const [k, s] = p.ph[i];
-    dots.forEach((x, j) => x.classList.toggle('on', j === i));
-    if (SCALE[k] !== undefined) setOrb(SCALE[k], s);
-    orb.classList.toggle('hold', k === 'hold'); $('#bPh', v).textContent = PHASE[k];
+    setPhase(k, s, i); $('#bPh', v).textContent = PHASE[k];
     tone(k.startsWith('in') ? 440 : k === 'hold' ? 392 : 330, 0.6, 0.05);
     breathHaptic(k === 'in' ? 'in' : k.startsWith('out') ? 'out' : 'hold');
-    if (cyc <= 3 && s >= 2.5) say(PHASE[k]);
+    if (cyc <= 3 && s >= 2.5) say(PHASE[k] + '.');
     phaseEnd = performance.now() + s * 1000; i = (i + 1) % p.ph.length; to = setTimeout(next, s * 1000);
   }
   function tick() {
@@ -218,51 +275,58 @@ function runBreath(v) {
   function finish(done) {
     if (stopped) return; stopped = true; clearTimeout(to); clearInterval(iv);
     const el = t0 ? (performance.now() - t0) / 1000 : 0;
-    setOrb(0.5, 1.5); orb.classList.remove('hold'); orb.classList.add('idle');
-    $('#bPh', v).textContent = done ? 'Браво' : 'Готов ли си?'; $('#bCnt', v).textContent = '';
-    go.classList.remove('on'); go.setAttribute('aria-label', 'Започни'); dots.forEach(x => x.classList.remove('on'));
+    Object.assign(bRun, { running: false }); v.classList.remove('focus');
+    $('#bPh', v).textContent = done ? 'Браво' : 'Готов ли си?'; $('#bCnt', v).innerHTML = '&nbsp;';
+    go.classList.remove('on'); go.setAttribute('aria-label', 'Започни');
     $('#bLeft', v).textContent = done ? 'Забележи как се чувстваш сега.' : ' '; $('#bBar', v).style.width = done ? '100%' : '0';
-    if (done) { bell(528, 3.5); say('Браво. Остани така за момент и забележи как се чувстваш.'); active = null; awake(false); }
+    if (done) { bell(528, 3.5); say(SAY.breathDone); endSession(); }
     logSession(el);
   }
   active = { kind: 'breathe', stop: () => finish(false) };
-  setOrb(0.5, 0.8); $('#bPh', v).textContent = 'Издишай всичко'; $('#bCnt', v).textContent = '';
-  bell(528, 2.5, 0.15); say('Отпусни раменете и издишай всичко.');
+  Object.assign(bRun, { running: true, i: 0, start: performance.now(), dur: 2.4, b0: cur(), b1: 0, phases: p.ph });
+  $('#bPh', v).textContent = 'Издишай всичко'; $('#bCnt', v).innerHTML = '&nbsp;';
+  bell(528, 2.5, 0.15); say(SAY.breathStart);
   to = setTimeout(() => { t0 = performance.now(); next(); iv = setInterval(tick, 100); tick(); }, 2600);
 }
 
 /* =================================================================== MEDITATE */
-const mSel = { type: 'breaths', dur: 5, interval: true, text: true };
+const mSel = { type: store.get('tp.mtype', 'breaths'), dur: store.get('tp.mdur', 5), interval: true, text: true };
 const C = 2 * Math.PI * 92;
 function renderMeditate(v) {
-  const m = MEDIT[mSel.type];
+  const m = MEDIT[mSel.type] || MEDIT.breaths;
   v.innerHTML = `<div class="view-in">
-    <header class="head st"><span class="eyebrow">Медитация</span><h1>Седни удобно</h1></header>
-    <div class="chips st" id="mType">${Object.entries(MEDIT).map(([k, x]) => `<button class="chip press" type="button" data-t="${k}" aria-pressed="${k === mSel.type}">${x.name}</button>`).join('')}</div>
-    <p class="small muted st" id="mDesc">${esc(m.desc)}</p>
+    <header class="head st hide-on-run"><span class="eyebrow">Медитация</span><h1>Седни удобно</h1></header>
+    <button class="pill press st hide-on-run" type="button" id="mPill">${esc(m.name)} · ${mSel.dur} мин ${chevDown}</button>
     <div class="stage st">
       <div class="mring" id="mRing"><div class="breath"></div>
         <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="bgc" cx="100" cy="100" r="92"/><circle class="fgc" id="mArc" cx="100" cy="100" r="92" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
         <div class="mid"><b id="mTime">${fmt(mSel.dur * 60)}</b><span class="small muted" id="mState">минути</span></div></div>
-      <div class="chips wrap" style="justify-content:center" id="mDur">${[3, 5, 10, 15, 20].map(d => `<button class="chip press" type="button" data-d="${d}" aria-pressed="${d === mSel.dur}">${d}</button>`).join('')}</div>
-      <p class="prompt" id="mPrompt">Натисни бутона, затвори очи и чуй камбанката.</p>
+      <p class="prompt" id="mPrompt">${esc(m.desc)}</p>
       <div class="fab-row">
         <button class="iconbtn press" type="button" data-tog="voice" aria-label="Глас" aria-pressed="${S.voice}">${I.voice}</button>
-        <button class="fab press" type="button" id="mGo" aria-label="Започни">${I.play.replace('<svg', '<svg class="i-play"')}${I.stop.replace('<svg', '<svg class="i-stop"')}</button>
+        ${fabHTML('mGo')}
         <button class="iconbtn press" type="button" data-tog="sound" aria-label="Камбанки" aria-pressed="${S.sound}">${I.bell}</button>
       </div>
     </div>
-    <div class="list st">
-      <label class="setrow"><div class="tx"><b>Камбанка на всеки 5 минути</b></div><input class="switch" type="checkbox" id="mInt" ${mSel.interval ? 'checked' : ''}></label>
-      <label class="setrow"><div class="tx"><b>Напътствия на екрана</b></div><input class="switch" type="checkbox" id="mTxt" ${mSel.text ? 'checked' : ''}></label>
-    </div>
   </div>`;
-  $$('[data-t]', v).forEach(b => b.onclick = () => { stopActive(); mSel.type = b.dataset.t; $$('[data-t]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b))); const d = $('#mDesc', v); d.textContent = MEDIT[mSel.type].desc; d.classList.remove('swap'); void d.offsetWidth; d.classList.add('swap'); });
-  $$('[data-d]', v).forEach(b => b.onclick = () => { stopActive(); mSel.dur = +b.dataset.d; $$('[data-d]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#mTime', v).textContent = fmt(mSel.dur * 60); });
-  $('#mInt', v).onchange = e => { mSel.interval = e.target.checked; };
-  $('#mTxt', v).onchange = e => { mSel.text = e.target.checked; };
   bindToggles(v);
+  $('#mPill', v).onclick = () => openMeditSheet(v);
   $('#mGo', v).onclick = () => { if (active && active.kind === 'medit') { stopActive(); return; } stopActive(); runMedit(v); };
+}
+function openMeditSheet(v) {
+  const html = `<span class="eyebrow">Вид</span><div class="opts">${Object.entries(MEDIT).map(([k, x]) => `<button class="opt press" type="button" data-t="${k}" aria-pressed="${k === mSel.type}"><span class="mark"></span><span class="tx"><b>${esc(x.name)}</b><span>${esc(x.desc)}</span></span></button>`).join('')}</div>
+    <span class="eyebrow">Минути</span><div class="chips wrap">${[3, 5, 10, 15, 20].map(d => `<button class="chip press" type="button" data-d="${d}" aria-pressed="${d === mSel.dur}">${d}</button>`).join('')}</div>
+    <div class="list">
+      <label class="setrow"><div class="tx"><b>Камбанка на всеки 5 минути</b></div><input class="switch" type="checkbox" id="shInt" ${mSel.interval ? 'checked' : ''}></label>
+      <label class="setrow"><div class="tx"><b>Напътствия на екрана</b></div><input class="switch" type="checkbox" id="shTxt" ${mSel.text ? 'checked' : ''}></label></div>
+    <button class="btn press" type="button" id="shDone">Готово</button>`;
+  openSheet(html, el => {
+    $$('[data-t]', el).forEach(b => b.onclick = () => { mSel.type = b.dataset.t; store.set('tp.mtype', mSel.type); $$('[data-t]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    $$('[data-d]', el).forEach(b => b.onclick = () => { mSel.dur = +b.dataset.d; store.set('tp.mdur', mSel.dur); $$('[data-d]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    $('#shInt', el).onchange = e => { mSel.interval = e.target.checked; };
+    $('#shTxt', el).onchange = e => { mSel.text = e.target.checked; };
+    $('#shDone', el).onclick = closeSheet;
+  }, () => renderMeditate(v));
 }
 function promptAt(type, el, total) {
   const m = MEDIT[type];
@@ -275,30 +339,30 @@ function runMedit(v) {
   const type = mSel.type, m = MEDIT[type], total = mSel.dur * 60, arc = $('#mArc', v), go = $('#mGo', v), pr = $('#mPrompt', v);
   let t0 = performance.now(), iv, lastBell = 0, stopped = false, spoken = '', lastG = 0;
   const setPrompt = t => { if (!mSel.text) t = ''; if (pr.dataset.t === t) return; pr.dataset.t = t; pr.classList.add('fade'); setTimeout(() => { pr.textContent = t; pr.classList.remove('fade'); }, 800); };
-  go.classList.add('on'); $('#mRing', v).classList.add('on'); $('#mState', v).textContent = 'остават'; beginSession(); bell(432, 4, 0.25);
+  go.classList.add('on'); v.classList.add('focus'); $('#mRing', v).classList.add('on'); $('#mState', v).textContent = 'остават'; beginSession(); bell(432, 4, 0.25);
   const first = promptAt(type, 0, total); spoken = first;
-  setTimeout(() => { if (!stopped) say(m.intro + (type === 'silence' ? '' : ' ' + first)); }, 1500);
+  setTimeout(() => { if (!stopped) say(type === 'silence' ? [m.intro] : [m.intro, first]); }, 1500);
   function tick() {
     const el = (performance.now() - t0) / 1000; if (el >= total) return finish(true);
     $('#mTime', v).textContent = fmt(total - el); arc.style.strokeDashoffset = C * (1 - el / total);
     const b = Math.floor(el / 300); if (mSel.interval && b > lastBell && total - el > 30) { lastBell = b; bell(432, 3, 0.15); }
-    const p = promptAt(type, el, total);
-    setPrompt(type === 'metta' && p ? 'Пожелание ' + m.groups[Math.min(3, Math.floor(el / (total / 4)))][0] + ':\n' + p : p);
+    const p = promptAt(type, el, total), gi = Math.min(3, Math.floor(el / (total / 4)));
+    setPrompt(type === 'metta' && p ? 'Пожелание ' + m.groups[gi][0] + ':\n' + p : p);
     if (p && p !== spoken && el > 14) {
       spoken = p;
-      if (type === 'metta') { const gi = Math.min(3, Math.floor(el / (total / 4))); if (gi !== lastG) { lastG = gi; say('Сега отправи пожеланията ' + m.groups[gi][0] + '. ' + p); } else say(p); }
+      if (type === 'metta' && gi !== lastG) { lastG = gi; say([METTA_SAY[gi], p]); }
       else if (type !== 'silence') say(p);
     }
   }
   function finish(done) {
     if (stopped) return; stopped = true; clearInterval(iv); const el = (performance.now() - t0) / 1000;
-    go.classList.remove('on'); $('#mRing', v).classList.remove('on'); $('#mState', v).textContent = done ? 'приключи' : 'минути';
+    go.classList.remove('on'); v.classList.remove('focus'); $('#mRing', v).classList.remove('on'); $('#mState', v).textContent = done ? 'приключи' : 'минути';
     if (done) {
       arc.style.strokeDashoffset = 0; $('#mTime', v).textContent = '00:00';
       bell(432, 4, 0.25); setTimeout(() => bell(432, 4, 0.2), 2200); setTimeout(() => bell(432, 5, 0.15), 4400);
       mSel.text = true; setPrompt('Отвори бавно очи. Раздвижи пръстите. Не бързай да ставаш.'); setTimeout(() => say(MEDIT_OUTRO), 1500);
-      active = null; awake(false);
-    } else { arc.style.strokeDashoffset = C; $('#mTime', v).textContent = fmt(total); pr.dataset.t = ''; pr.textContent = 'Натисни бутона, затвори очи и чуй камбанката.'; }
+      endSession();
+    } else { arc.style.strokeDashoffset = C; $('#mTime', v).textContent = fmt(total); pr.dataset.t = ''; pr.textContent = m.desc; }
     logSession(el);
   }
   active = { kind: 'medit', stop: () => finish(false) }; iv = setInterval(tick, 250); tick();
@@ -315,61 +379,79 @@ function runSeq(steps, h) {
 }
 
 /* =================================================================== EYES */
-function eyePos(id, t, d) {
-  const w = Math.PI * 2;
-  switch (id) {
-    case 'blink': { const p = (t % 2.5) / 2.5; return [0.5, 0.5, p < 0.15 ? 1.7 : 1]; }
-    case 'h': return [0.5 + 0.4 * Math.sin((w * t) / 4), 0.5, 1];
-    case 'v': return [0.5, 0.5 + 0.4 * Math.sin((w * t) / 4), 1];
-    case 'diag': { const s = Math.sin((w * t) / 4); return t < d / 2 ? [0.5 + 0.38 * s, 0.5 + 0.38 * s, 1] : [0.5 + 0.38 * s, 0.5 - 0.38 * s, 1]; }
-    case 'circ': { const a = ((t < d / 2 ? 1 : -1) * w * t) / 6; return [0.5 + 0.36 * Math.cos(a), 0.5 + 0.3 * Math.sin(a), 1]; }
-    case 'eight': { const a = (w * t) / 7; return [0.5 + 0.38 * Math.sin(a), 0.5 + 0.25 * Math.sin(2 * a), 1]; }
-    case 'focus': return [0.5, 0.45, 1.6 + 1.4 * Math.sin((w * t) / 8)];
-  }
-  return [0.5, 0.5, 1];
-}
+const EYE_SVG = `<svg viewBox="0 0 300 200" aria-hidden="true">
+  <defs><clipPath id="eyeClip"><path d="M24 100 Q150 6 276 100 Q150 194 24 100Z"/></clipPath></defs>
+  <g class="open-eye"><path class="lid" d="M24 100 Q150 6 276 100 Q150 194 24 100Z"/>
+    <g clip-path="url(#eyeClip)"><g class="iris" id="eIris"><circle cx="150" cy="100" r="44"/><circle class="pupil" cx="150" cy="100" r="19"/><circle class="glint" cx="137" cy="87" r="6"/></g></g></g>
+  <path class="shut" d="M24 100 Q150 158 276 100"/><path class="shut" d="M80 128 l-10 16 M150 140 v18 M220 128 l10 16"/>
+  <circle class="far-ring" cx="150" cy="100" r="70"/></svg>`;
+const DIRS = { l: [-74, 0], r: [74, 0], u: [0, -36], d: [0, 36], ul: [-62, -30], ur: [62, -30], dl: [-62, 30], dr: [62, 30] };
 function renderEyes(v) {
   v.innerHTML = `<div class="view-in">
-    <header class="head st"><span class="eyebrow">Очи · около 3½ минути</span><h1>Следи точката само с очи</h1>
-      <p class="lede">Главата остава неподвижна. Дръж телефона на около 30–40 см от лицето.</p></header>
-    <div class="estage st" id="eStage"><div class="dot" id="eDot"></div><div class="big" id="eBig" hidden></div><div class="msg" id="eMsg">Натисни бутона за цялата програма или избери упражнение.</div><span class="clock" id="eClock"></span></div>
-    <div class="chips st" id="eSteps">${EYES.map((e, i) => `<button class="chip press" type="button" data-i="${i}" aria-pressed="false">${e.n}</button>`).join('')}</div>
+    <header class="head st hide-on-run"><span class="eyebrow">Очи · около 3½ минути</span><h1>Гледай в стаята, не в екрана</h1>
+      <p class="lede">Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.</p></header>
+    <div class="eyeart st" id="eArt">${EYE_SVG}</div>
+    <div class="cue st" id="eCue">&nbsp;</div>
+    <p class="small muted center st" id="eSay" style="max-width:40ch;justify-self:center">${EYES.length} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.</p>
+    <div class="eyesteps st" id="eDots">${EYES.map(() => '<i></i>').join('')}</div>
     <div class="fab-row st">
       <button class="iconbtn press" type="button" data-tog="voice" aria-label="Глас" aria-pressed="${S.voice}">${I.voice}</button>
-      <button class="fab press" type="button" id="eGo" aria-label="Започни">${I.play.replace('<svg', '<svg class="i-play"')}${I.stop.replace('<svg', '<svg class="i-stop"')}</button>
+      ${fabHTML('eGo')}
       <button class="iconbtn press" type="button" id="eSkip" aria-label="Следващо" disabled>${I.skip}</button>
     </div>
-    <div class="list st">
+    <div class="list st hide-on-run">
       <label class="setrow"><div class="tx"><b>Напомняне 20-20-20</b><span>Известие на всеки 20 минути от ${S.eyesFrom}:00 до ${S.eyesTo}:00</span></div><input class="switch" type="checkbox" id="eRem" ${S.eyes ? 'checked' : ''}></label>
     </div>
   </div>`;
   bindToggles(v);
-  $$('[data-i]', v).forEach(b => b.onclick = () => { stopActive(); runEyes(v, +b.dataset.i, true); });
   $('#eGo', v).onclick = () => { if (active && active.kind === 'eyes') { stopActive(); return; } stopActive(); runEyes(v, 0, false); };
   $('#eSkip', v).onclick = () => active && active.skip && active.skip();
   $('#eRem', v).onchange = async e => { S.eyes = e.target.checked; saveS(); const ok = await syncReminders(); if (!ok && S.eyes) { S.eyes = false; saveS(); e.target.checked = false; toast('Разреши известията в настройките на телефона'); } else toast(S.eyes ? 'Ще ти напомням за очите' : 'Напомнянето е изключено'); };
 }
-function runEyes(v, start, single) {
-  const list = single ? [EYES[start]] : EYES, chips = $$('#eSteps .chip', v), stage = $('#eStage', v), dot = $('#eDot', v), go = $('#eGo', v);
-  go.classList.add('on'); $('#eSkip', v).disabled = single; beginSession();
-  const place = (x, y, s) => { dot.style.left = x * 100 + '%'; dot.style.top = y * 100 + '%'; dot.style.transform = `translate(-50%,-50%) scale(${s})`; };
-  const seq = runSeq(list, {
-    onStep(s, i) {
-      const gi = single ? start : i; chips.forEach((b, j) => b.setAttribute('aria-pressed', String(j === gi)));
-      chips[gi].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-      stage.classList.toggle('dark', s.id === 'palm'); dot.hidden = !!s.big; $('#eBig', v).hidden = !s.big; $('#eBig', v).textContent = s.big || '';
-      $('#eMsg', v).hidden = !!s.big; $('#eMsg', v).textContent = s.msg || ''; say(s.n + '. ' + (s.big || s.msg));
-    },
-    onTick(s, el) { $('#eClock', v).textContent = fmt(s.d - el); if (!s.big) { const [x, y, k] = eyePos(s.id, el, s.d); place(x, y, k); } },
-    onDone(done, sec) {
-      go.classList.remove('on'); $('#eSkip', v).disabled = true; stage.classList.remove('dark'); dot.hidden = false; $('#eBig', v).hidden = true;
-      $('#eMsg', v).hidden = false; place(0.5, 0.5, 1); $('#eClock', v).textContent = ''; chips.forEach(b => b.setAttribute('aria-pressed', 'false'));
-      $('#eMsg', v).textContent = done ? 'Готово. Премигай няколко пъти.' : 'Натисни бутона за цялата програма или избери упражнение.';
-      if (done) { bell(528, 3); say('Готово. Премигай няколко пъти.'); active = null; awake(false); }
-      logSession(sec);
-    },
-  });
-  active = { kind: 'eyes', stop: seq.stop, skip: seq.skip };
+async function runEyes(v, start, single) {
+  const list = single ? [EYES[start]] : EYES, art = $('#eArt', v), iris = $('#eIris', v), cue = $('#eCue', v), dots = $$('#eDots i', v), go = $('#eGo', v);
+  let stopped = false, rafId = 0, skipFn = null; const timers = []; const T0 = performance.now();
+  const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
+  const setDir = dir => {
+    cancelAnimationFrame(rafId); art.classList.remove('blink', 'closed', 'far');
+    if (dir === 'blink' || dir === 'closed' || dir === 'far') art.classList.add(dir);
+    if (dir === 'cw' || dir === 'ccw') {
+      const sg = dir === 'cw' ? 1 : -1, t0 = performance.now();
+      const loop = now => { const a = -Math.PI / 2 + (sg * (now - t0) / 1000) * (2 * Math.PI / 5); iris.style.transition = 'none'; iris.style.transform = `translate(${Math.cos(a) * 64}px,${Math.sin(a) * 32}px)`; rafId = requestAnimationFrame(loop); };
+      rafId = requestAnimationFrame(loop); return;
+    }
+    const [x, y] = DIRS[dir] || [0, 0]; iris.style.transition = ''; iris.style.transform = `translate(${x}px,${y}px)${dir === 'near' ? ' scale(1.18)' : dir === 'far' ? ' scale(.86)' : ''}`;
+  };
+  const cueText = t => { cue.textContent = t || ' '; cue.classList.remove('pop'); void cue.offsetWidth; cue.classList.add('pop'); };
+  go.classList.add('on'); v.classList.add('focus'); $('#eSkip', v).disabled = single; beginSession();
+  const finish = done => {
+    if (stopped) return; stopped = true; timers.forEach(clearTimeout); cancelAnimationFrame(rafId); skipFn && skipFn();
+    go.classList.remove('on'); v.classList.remove('focus'); $('#eSkip', v).disabled = true; setDir(null); dots.forEach(d => d.classList.remove('on', 'done'));
+    cueText(done ? 'Готово' : ''); $('#eSay', v).textContent = done ? 'Премигай няколко пъти и се върни към работа.' : `${EYES.length} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.`;
+    if (done) { bell(528, 3); say(SAY.eyesDone); endSession(); }
+    logSession((performance.now() - T0) / 1000);
+  };
+  active = { kind: 'eyes', stop: () => finish(false), skip: () => skipFn && skipFn() };
+  for (let k = 0; k < list.length && !stopped; k++) {
+    const s = list[k], gi = single ? start : k;
+    dots.forEach((d, j) => { d.classList.toggle('on', j === gi); d.classList.toggle('done', j < gi); });
+    if (k > 0) bell(660, 1.4, 0.12);
+    setDir(null); cueText(s.n); $('#eSay', v).textContent = s.say;
+    const intro = S.voice ? Promise.all([say([s.n + '.', s.say]), wait(2500)]) : wait(4500);
+    await Promise.race([intro, new Promise(r => { skipFn = r; })]);
+    if (stopped) break;
+    const c0 = s.cues[0][0];
+    await new Promise(res => {
+      skipFn = res;
+      s.cues.forEach(c => timers.push(setTimeout(() => {
+        if (stopped) return; setDir(c[1]); cueHaptic();
+        if (c[2]) { cueText(c[2]); say(c[2]); }
+      }, (c[0] - c0) * 1000)));
+      timers.push(setTimeout(res, (s.d - c0) * 1000));
+    });
+    timers.forEach(clearTimeout); timers.length = 0; hush();
+  }
+  if (!stopped) finish(true);
 }
 
 /* =================================================================== MORE */
@@ -408,12 +490,12 @@ function renderStretch(el) {
     const go = $('#sGo', el); go.classList.add('on'); $('#sSkip', el).disabled = false; beginSession();
     const swap = n => { n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); };
     const seq = runSeq(STRETCH, {
-      onStep(s, i) { $('#sNo', el).textContent = `Движение ${i + 1} от ${STRETCH.length}`; $('#sName', el).textContent = s.n; $('#sHow', el).textContent = s.how; swap($('#sName', el)); swap($('#sHow', el)); drawList(i); say(s.n + '. ' + s.how); },
+      onStep(s, i) { $('#sNo', el).textContent = `Движение ${i + 1} от ${STRETCH.length}`; $('#sName', el).textContent = s.n; $('#sHow', el).textContent = s.how; swap($('#sName', el)); swap($('#sHow', el)); drawList(i); say([s.n + '.', s.how]); },
       onTick(s, t) { $('#sClock', el).textContent = Math.ceil(s.d - t); $('#sBar', el).style.width = (t / s.d) * 100 + '%'; },
       onDone(done, sec) {
         go.classList.remove('on'); $('#sSkip', el).disabled = true; $('#sClock', el).textContent = '—'; $('#sBar', el).style.width = '0';
         $('#sName', el).textContent = done ? 'Готово' : 'Готов за пауза?'; $('#sHow', el).textContent = done ? 'Изпий чаша вода и се върни към работа.' : 'Седни в предната част на стола, стъпалата на пода.';
-        drawList(done ? STRETCH.length : -1); if (done) { bell(528, 3); say('Готово. Изпий чаша вода.'); active = null; awake(false); } logSession(sec);
+        drawList(done ? STRETCH.length : -1); if (done) { bell(528, 3); say(SAY.stretchDone); endSession(); } logSession(sec);
       },
     });
     active = { kind: 'stretch', stop: seq.stop, skip: seq.skip };
@@ -425,7 +507,7 @@ let gStep = 0, gT0 = 0;
 function renderGround(el) {
   const body = () => {
     if (gStep >= GROUND.length) {
-      if (gT0) logSession((performance.now() - gT0) / 1000); gT0 = 0; bell(528, 3); say('Тук си. Направи още едно бавно издишване.');
+      if (gT0) logSession((performance.now() - gT0) / 1000); gT0 = 0; bell(528, 3); say(SAY.groundDone);
       return `<div class="gnum st">✓</div><h1 class="st">Тук си.</h1><p class="lede st">Направи още едно бавно издишване. Ако тревогата е още силна, опитай физиологичната въздишка.</p>
         <div class="fab-row st" style="justify-content:flex-start"><button class="btn press" type="button" id="gBreath">Към дишането</button><button class="btn ghost press" type="button" id="gAgain">Отначало</button></div>`;
     }
@@ -438,7 +520,7 @@ function renderGround(el) {
     el.innerHTML = `<div class="view-in">${backBtn()}<header class="head"><span class="eyebrow">Заземяване 5-4-3-2-1</span></header>${body()}</div>`;
     stagger(el); enter(el);
     if (gStep < GROUND.length) {
-      if (gT0) say(GROUND[gStep][0] + ' ' + GROUND[gStep][1] + '. ' + GROUND[gStep][2]);
+      if (gT0) say([GROUND_SAY[gStep], GROUND[gStep][2]]);
       $$('.taps button', el).forEach(b => b.onclick = () => {
         if (!gT0) gT0 = performance.now(); b.classList.toggle('hit'); tone(520 + gStep * 60, 0.4, 0.05); tapHaptic();
         if ($$('.taps button', el).every(x => x.classList.contains('hit'))) setTimeout(() => { gStep++; draw(); }, 450);
@@ -498,17 +580,22 @@ function updText() {
     default: return ['', ''];
   }
 }
+let miniCanvases = [];
 function renderSettings(el) {
+  miniCanvases.forEach(c => { recolorFns.delete(c.recolor); c.destroy(); }); miniCanvases = [];
   el.innerHTML = `<div class="view-in">${backBtn()}
-    <header class="head st"><span class="eyebrow">Настройки</span><h1>Звук и усещане</h1></header>
-    <div class="sect st"><span class="eyebrow">Глас и звук</span><div class="list">
-      <label class="setrow"><div class="tx"><b>Гласово водене</b><span id="vSt">Проверявам българския глас…</span></div><input class="switch" type="checkbox" data-set="voice" ${S.voice ? 'checked' : ''}></label>
-      <div class="setrow"><div class="tx"><b>Пробвай гласа</b></div><button class="btn soft sm press" type="button" id="vTest">${I.voice}Чуй</button></div>
-      <div class="setrow" id="vInstRow" hidden><div class="tx"><b>Инсталирай български глас</b><span>Отваря настройките за синтез на реч на телефона</span></div><button class="btn soft sm press" type="button" id="vInst">Отвори</button></div>
+    <header class="head st"><span class="eyebrow">Настройки</span><h1>По твой вкус</h1></header>
+    <div class="sect st"><span class="eyebrow">Цветове</span><div class="palgrid">${PALETTES.map(p => `<button class="palopt press" type="button" data-pal="${p.id}" aria-pressed="${S.palette === p.id}">
+      <span class="pv" style="background:linear-gradient(135deg,${p.sw[0]} 0 60%,${p.sw[2]} 60% 100%)">${p.sw.slice(1).map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${p.name}</b><span>${p.desc}</span></button>`).join('')}</div></div>
+    <div class="sect st"><span class="eyebrow">Анимация за дишане</span><div class="animgrid">${ANIMS.map(a => `<button class="animopt press" type="button" data-anim="${a.id}" aria-pressed="${S.anim === a.id}"><canvas data-cv="${a.id}"></canvas><b>${a.name}</b><span>${a.desc}</span></button>`).join('')}</div></div>
+    <div class="sect st"><span class="eyebrow">Глас</span>
+      <div class="list"><label class="setrow"><div class="tx"><b>Гласово водене</b><span>Глас при дишане, медитация, очи и разтягане</span></div><input class="switch" type="checkbox" data-set="voice" ${S.voice ? 'checked' : ''}></label></div>
+      <div class="opts" id="vList"></div>
+      <div class="list" id="ttsRow" hidden><div class="setrow"><div class="tx"><b>Няма български глас на телефона</b><span class="warn">Изтегли „Български“ в Google Синтез на реч</span></div><button class="btn soft sm press" type="button" id="vInst">Отвори</button></div></div>
+    </div>
+    <div class="sect st"><span class="eyebrow">Звук и вибрация</span><div class="list">
       <label class="setrow"><div class="tx"><b>Камбанки и тонове</b><span>В началото, в края и при смяна на фазата</span></div><input class="switch" type="checkbox" data-set="sound" ${S.sound ? 'checked' : ''}></label>
-    </div></div>
-    <div class="sect st"><span class="eyebrow">Вибрация</span><div class="list">
-      <label class="setrow"><div class="tx"><b>Вибрация при дишане</b><span>Дълга при вдишване, двойна при издишване, лека при задържане</span></div><input class="switch" type="checkbox" data-set="vib" ${S.vib ? 'checked' : ''}></label>
+      <label class="setrow"><div class="tx"><b>Вибрация</b><span>При дишане и при всяка смяна в упражненията за очите</span></div><input class="switch" type="checkbox" data-set="vib" ${S.vib ? 'checked' : ''}></label>
       <label class="setrow"><div class="tx"><b>Леко потрепване при докосване</b></div><input class="switch" type="checkbox" data-set="tap" ${S.tap ? 'checked' : ''}></label>
       <div class="setrow"><div class="tx"><b>Пробвай вибрацията</b></div><button class="btn soft sm press" type="button" id="vibTest">${I.vib}Пробвай</button></div>
     </div></div>
@@ -518,7 +605,6 @@ function renderSettings(el) {
       <label class="setrow"><div class="tx"><b>Очи 20-20-20</b><span>На всеки 20 минути в работно време</span></div><input class="switch" type="checkbox" data-set="eyes" ${S.eyes ? 'checked' : ''}></label>
       <div class="setrow"><div class="tx"><b>Работно време</b></div><input class="time" type="number" id="eF" min="5" max="22" value="${S.eyesFrom}" style="width:64px"> – <input class="time" type="number" id="eT" min="6" max="23" value="${S.eyesTo}" style="width:64px"></div>
     </div></div>
-    <div class="sect st"><span class="eyebrow">Изглед</span><div class="chips wrap" id="thm">${[['system', 'Като телефона'], ['dark', 'Тъмна'], ['light', 'Светла']].map(([k, l]) => `<button class="chip press" type="button" data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div>
     <div class="sect st"><span class="eyebrow">Обновления</span><div class="list">
       <div class="upd"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div class="tx" style="display:grid;gap:2px"><b>Версия ${NATIVE_VERSION}.${WEB_VERSION}</b><span class="small muted" id="uSt"></span></div>
         <button class="btn sm press" type="button" id="uBtn">${I.update}Провери</button></div><div class="bar" id="uBar" hidden><i></i></div></div>
@@ -526,13 +612,18 @@ function renderSettings(el) {
       <div class="setrow"><div class="tx"><b>Всички издания</b><span>github.com/ivo831012/tiha-pauza</span></div><button class="btn ghost sm press" type="button" id="uRel">Отвори</button></div>
     </div></div>
   </div>`;
-  const drawVoice = () => {
-    const s = $('#vSt', el); if (!s) return;
-    s.className = voice.ok === false ? 'warn' : '';
-    s.textContent = voice.ok === null ? 'Проверявам българския глас…' : voice.ok ? 'Български глас от телефона' : 'Няма инсталиран български глас';
-    $('#vInstRow', el).hidden = voice.ok !== false || !isNative;
+  $$('[data-pal]', el).forEach(b => b.onclick = () => { S.palette = b.dataset.pal; saveS(); applyPalette(); $$('[data-pal]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $$('[data-cv]', el).forEach(cv => { const id = cv.dataset.cv, c = createBreathCanvas(cv, demoState, () => id); miniCanvases.push(c); recolorFns.add(c.recolor); });
+  $$('[data-anim]', el).forEach(b => b.onclick = () => { S.anim = b.dataset.anim; saveS(); $$('[data-anim]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  const drawVoices = () => {
+    $('#vList', el).innerHTML = voices.list.map(vo => `<div class="opt" role="radio" aria-checked="${S.voiceId === vo.id}" aria-pressed="${S.voiceId === vo.id}" data-vid="${vo.id}" tabindex="0"><span class="mark"></span><span class="tx"><b>${esc(vo.name)}</b><span>${esc(vo.desc || '')}</span></span><button class="btn soft sm press" type="button" data-hear="${vo.id}">${I.voice}Чуй</button></div>`).join('')
+      + (voices.list.length < 2 ? '<p class="small muted">Записаните гласове ще се появят тук с обновление.</p>' : '');
+    $$('[data-vid]', el).forEach(o => o.onclick = e => { if (e.target.closest('[data-hear]')) return; S.voiceId = o.dataset.vid; saveS(); drawVoices(); });
+    $$('[data-hear]', el).forEach(b => b.onclick = () => say(SAY.test, { force: true, voiceId: b.dataset.hear }));
+    $('#ttsRow', el).hidden = !(S.voiceId === 'phone' && tts.ok === false && isNative);
   };
-  checkVoice().then(drawVoice); drawVoice();
+  drawVoices(); checkTTS().then(drawVoices);
+  $('#vInst', el).onclick = installTTS;
   $$('[data-set]', el).forEach(i => i.onchange = async () => {
     const k = i.dataset.set; S[k] = i.checked; saveS();
     if (k === 'voice' && !S.voice) hush();
@@ -541,13 +632,10 @@ function renderSettings(el) {
   });
   $('#dAt', el).onchange = e => { S.dailyAt = e.target.value || '08:30'; saveS(); syncReminders(); };
   $('#eF', el).onchange = $('#eT', el).onchange = () => {
-    let f = Math.min(22, Math.max(5, +$('#eF', el).value || 9)), t = Math.min(23, Math.max(f + 1, +$('#eT', el).value || 18));
+    const f = Math.min(22, Math.max(5, +$('#eF', el).value || 9)), t = Math.min(23, Math.max(f + 1, +$('#eT', el).value || 18));
     S.eyesFrom = f; S.eyesTo = t; $('#eF', el).value = f; $('#eT', el).value = t; saveS(); syncReminders();
   };
-  $('#vTest', el).onclick = () => { say('Здравей. Аз ще те водя през дишането и медитацията.', true); };
-  $('#vInst', el).onclick = installVoice;
   $('#vibTest', el).onclick = testVibration;
-  $$('[data-th]', el).forEach(b => b.onclick = () => { S.theme = b.dataset.th; saveS(); applyTheme(); $$('[data-th]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   $('#uRel', el).onclick = openReleases;
   const drawUpd = () => {
     const [t, act] = updText(); $('#uSt', el).innerHTML = t || 'Натисни „Провери“';
@@ -572,9 +660,10 @@ const SUBR = { stretch: renderStretch, ground: renderGround, journal: renderJour
 
 goTab('today');
 appReady();
-checkVoice();
+loadVoices().then(() => saveS());
+checkTTS();
 syncReminders();
-onReminderTap(kind => { if (kind === 'eyes') { goTab('eyes'); setTimeout(() => runEyes(views.eyes, 7, true), 400); } else goTab('breathe'); });
+onReminderTap(kind => { if (kind === 'eyes') { goTab('eyes'); setTimeout(() => runEyes(views.eyes, EYES.findIndex(e => e.id === 'far'), true), 400); } else goTab('breathe'); });
 async function autoCheck() { if (S.autoUpd && isNative && !active) { upd.auto = true; await checkUpdate(); upd.auto = false; } }
 setTimeout(autoCheck, 2500);
 onResume(() => { if (tab === 'today' && !sub) RENDER.today(views.today); });

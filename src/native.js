@@ -2,7 +2,6 @@
 // за да може интерфейсът да се пробва и без телефон.
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
@@ -16,7 +15,7 @@ const REPO = 'ivo831012/tiha-pauza';
 const REL = `https://github.com/${REPO}/releases`;
 
 /* ---------- settings ---------- */
-const DEF = { sound: true, voice: true, vib: true, tap: true, theme: 'system', autoUpd: true,
+const DEF = { sound: true, voice: true, vib: true, tap: true, palette: 'auto', anim: 'flower', voiceId: 'phone', autoUpd: true,
   daily: false, dailyAt: '08:30', eyes: false, eyesFrom: 9, eyesTo: 18 };
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -54,21 +53,8 @@ export function breathHaptic(kind) {
   else if (kind === 'out') { Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}); setTimeout(() => Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}), 170); }
   else Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
 }
+export function cueHaptic() { if (S.vib) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); }
 export function testVibration() { Haptics.vibrate({ duration: 220 }).catch(() => {}); setTimeout(() => breathHaptic('out'), 600); }
-
-/* ---------- voice ---------- */
-export const voice = { ok: null };
-export async function checkVoice() {
-  try { const r = await TextToSpeech.isLanguageSupported({ lang: 'bg-BG' }); voice.ok = !!r.supported; }
-  catch { voice.ok = false; }
-  return voice.ok;
-}
-export function say(text, force = false) {
-  if ((!S.voice && !force) || !text) return;
-  TextToSpeech.speak({ text, lang: 'bg-BG', rate: 0.88, pitch: 1.0, volume: 1.0, queueStrategy: 0 }).catch(() => {});
-}
-export function hush() { TextToSpeech.stop().catch(() => {}); }
-export function installVoice() { TextToSpeech.openInstall().catch(() => {}); }
 
 /* ---------- screen awake ---------- */
 export function awake(on) { (on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {}); }

@@ -1,0 +1,41 @@
+name: Гласове
+
+# Записва изреченията на приложението с гласовете от voices.config.json,
+# качва ги в хранилището и пуска ново издание. Пуска се ръчно от раздела Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      voices:
+        description: 'Кои гласове (празно = всички), напр. "kalina borislav"'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Запис
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node scripts/voices.mjs ${{ github.event.inputs.voices }}
+      - name: Качване и ново издание
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add www/voices
+          if git diff --cached --quiet; then echo "Няма промени"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Гласове: нов запис"
+          git push
+          gh workflow run release.yml --ref main
