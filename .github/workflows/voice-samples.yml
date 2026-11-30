@@ -1,9 +1,14 @@
-name: Проби на гласове
+name: ${{ github.event.inputs.variants && 'Проби на гласове 2' || 'Проби на гласове' }}
 
 # Записва едно изречение с различни гласове от ElevenLabs и ги качва
 # в изданието „Проби на гласове“, за да се чуят на телефона.
 on:
   workflow_dispatch:
+    inputs:
+      variants:
+        description: 'JSON с варианти (празно = различни гласове)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -19,11 +24,12 @@ jobs:
       - name: Запис
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          VARIANTS: ${{ github.event.inputs.variants }}
         run: node scripts/voice-samples.mjs
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: glasove-probi
-          name: Проби на гласове
+          tag_name: ${{ github.event.inputs.variants && 'glasove-probi-2' || 'glasove-probi' }}
+          name: ${{ github.event.inputs.variants && 'Проби на гласове 2' || 'Проби на гласове' }}
           prerelease: true
           make_latest: false
           body: |
