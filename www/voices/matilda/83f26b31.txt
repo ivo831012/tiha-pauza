@@ -1,1 +1,2 @@
 Дясното ухо към дясното рамо. Лявото рамо тежи надолу.
+{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

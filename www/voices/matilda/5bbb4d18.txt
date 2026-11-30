@@ -1,1 +1,2 @@
 Ако си се отклонил, просто започни отново от едно.
+{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

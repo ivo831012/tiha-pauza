@@ -1,1 +1,2 @@
 Близки и далечни. Може и собственото ти дишане.
+{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}
