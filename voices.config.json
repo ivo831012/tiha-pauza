@@ -1,4 +1,4 @@
 [
-  { "id": "matilda", "name": "Матилда", "desc": "Женски глас · ElevenLabs", "engine": "elevenlabs", "voice": "XrExE9yKIg1WjnnlVkGX", "model": "eleven_multilingual_v2", "speed": 0.92 },
+  { "id": "matilda", "name": "Матилда", "desc": "Женски глас · ElevenLabs", "engine": "elevenlabs", "voice": "XrExE9yKIg1WjnnlVkGX", "model": "eleven_multilingual_v2", "speed": 0.7, "stability": 0.75, "style": 0 },
   { "id": "kalina", "name": "Калина", "desc": "Женски глас · Microsoft Azure", "engine": "azure", "voice": "bg-BG-KalinaNeural", "rate": "-8%" }
 ]
