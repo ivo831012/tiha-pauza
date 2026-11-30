@@ -5,7 +5,7 @@ name: Издание
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'scripts/voice-samples.mjs', '.github/workflows/voice-samples.yml', '.github/workflows/voices.yml']
   workflow_dispatch:
 
 permissions:

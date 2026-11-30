@@ -1,0 +1,32 @@
+name: Проби на гласове
+
+# Записва едно изречение с различни гласове от ElevenLabs и ги качва
+# в изданието „Проби на гласове“, за да се чуят на телефона.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Запис
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node scripts/voice-samples.mjs
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: glasove-probi
+          name: Проби на гласове
+          prerelease: true
+          make_latest: false
+          body: |
+            Едно и също изречение с различни гласове от ElevenLabs. Натисни файл, за да го чуеш.
+            Кажи кои номера ти харесват и ще ги добавим в приложението.
+          files: samples/*
