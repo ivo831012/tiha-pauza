@@ -32,17 +32,18 @@ const audio = new Audio();
 audio.preload = 'auto';
 let token = 0;
 
-function playFile(src, my) {
+function playFile(src, my, vol = 1) {
   return new Promise(res => {
+    audio.volume = vol;
     if (my !== token) return res();
     audio.onended = audio.onerror = () => res();
     audio.src = src; audio.currentTime = 0;
     audio.play().catch(() => res());
   });
 }
-function speakTTS(text, my) {
+function speakTTS(text, my, vol = 1) {
   if (my !== token) return Promise.resolve();
-  return TextToSpeech.speak({ text, lang: 'bg-BG', rate: 0.88, pitch: 1.0, volume: 1.0, queueStrategy: 0 }).catch(() => {});
+  return TextToSpeech.speak({ text, lang: 'bg-BG', rate: 0.88, pitch: 1.0, volume: vol, queueStrategy: 0 }).catch(() => {});
 }
 
 /** Казва едно или няколко изречения едно след друго. Ново извикване прекъсва старото. */
@@ -55,8 +56,8 @@ export async function say(texts, opts = {}) {
   for (const t of list) {
     if (my !== token) return;
     const k = phraseKey(t);
-    if (pack && pack.has(k)) await playFile(`voices/${vid}/${k}.mp3`, my);
-    else await speakTTS(t, my);
+    if (pack && pack.has(k)) await playFile(`voices/${vid}/${k}.mp3`, my, opts.volume ?? 1);
+    else await speakTTS(t, my, opts.volume ?? 1);
   }
 }
 export function hush() {

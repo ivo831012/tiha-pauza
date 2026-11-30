@@ -15,7 +15,7 @@ const REPO = 'ivo831012/tiha-pauza';
 const REL = `https://github.com/${REPO}/releases`;
 
 /* ---------- settings ---------- */
-const DEF = { sound: true, voice: true, vib: true, tap: true, palette: 'auto', anim: 'flower', voiceId: 'phone', autoUpd: true,
+const DEF = { sound: true, voice: true, vib: true, tap: true, palette: 'auto', anim: 'flower', voiceId: 'phone', autoUpd: true, mood: true,
   daily: false, dailyAt: '08:30', eyes: false, eyesFrom: 9, eyesTo: 18 };
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -59,9 +59,20 @@ export function testVibration() { Haptics.vibrate({ duration: 220 }).catch(() =>
 /* ---------- screen awake ---------- */
 export function awake(on) { (on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {}); }
 
-/* ---------- reminders ---------- */
-const DAILY_ID = 1000, EYES_BASE = 3000;
-async function ensurePerm() {
+/* ---------- reminders ----------
+   id 1000 – ежедневно, 3000+ – очи 20-20-20, 5000+ – рутини, 9001/9002 – фокус таймер */
+const DAILY_ID = 1000, EYES_BASE = 3000, ROUT_BASE = 5000, FOCUS_ID = 9001;
+export const ROUTINE_KINDS = {
+  breathe: ['Дишане', 'Време е за няколко спокойни вдишвания.'],
+  meditate: ['Медитация', 'Време е за медитация. Седни удобно.'],
+  both: ['Дишане и медитация', 'Няколко вдишвания, после медитация.'],
+  eyes: ['Очи', 'Почивка за очите: 3½ минути.'],
+  stretch: ['Разтягане', 'Време е да раздвижиш врата и раменете.'],
+  wimhof: ['Wim Hof', 'Време е за дишане по метода на Wim Hof.'],
+  pmr: ['Мускулна релаксация', 'Време е да отпуснеш тялото.'],
+  sleep: ['Заспиване', 'Време е да се подготвиш за сън.'],
+};
+export async function ensurePerm() {
   try { let p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') p = await LocalNotifications.requestPermissions(); return p.display === 'granted'; }
   catch { return false; }
 }
@@ -69,33 +80,47 @@ export async function syncReminders() {
   if (!isNative) return true;
   try {
     const pend = await LocalNotifications.getPending();
-    if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
-    if (!S.daily && !S.eyes) return true;
+    const old = pend.notifications.filter(n => n.id < 9000);
+    if (old.length) await LocalNotifications.cancel({ notifications: old.map(n => ({ id: n.id })) });
+    const routines = store.get('tp.routines', []).filter(r => r.on && r.days.length);
+    if (!S.daily && !S.eyes && !routines.length) return true;
     if (!(await ensurePerm())) return false;
     const list = [];
     if (S.daily) {
       const [h, m] = S.dailyAt.split(':').map(Number);
-      list.push({ id: DAILY_ID, title: 'Тиха пауза', body: 'Време е за няколко спокойни вдишвания.', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } });
+      list.push({ id: DAILY_ID, title: 'Тиха пауза', body: 'Време е за няколко спокойни вдишвания.', extra: { go: 'breathe' }, schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } });
     }
     if (S.eyes) {
       let i = 0;
       for (let h = S.eyesFrom; h < S.eyesTo; h++) for (const m of [20, 40, 0]) {
         const hh = m === 0 ? h + 1 : h; if (hh > S.eyesTo) continue;
-        list.push({ id: EYES_BASE + i++, title: 'Почивка за очите', body: '20-20-20: погледни нещо далеч за 20 секунди.', schedule: { on: { hour: hh, minute: m }, allowWhileIdle: true } });
+        list.push({ id: EYES_BASE + i++, title: 'Почивка за очите', body: '20-20-20: погледни нещо далеч за 20 секунди.', extra: { go: 'eyes-far' }, schedule: { on: { hour: hh, minute: m }, allowWhileIdle: true } });
       }
     }
-    await LocalNotifications.schedule({ notifications: list });
+    routines.forEach((r, ri) => {
+      const [h, m] = r.at.split(':').map(Number), k = ROUTINE_KINDS[r.kind] || ROUTINE_KINDS.breathe;
+      // дни: 1 = понеделник … 7 = неделя; в Android известията 1 = неделя
+      r.days.forEach(d => list.push({ id: ROUT_BASE + ri * 10 + d, title: 'Тиха пауза · ' + k[0], body: k[1], extra: { go: r.kind },
+        schedule: { on: { weekday: (d % 7) + 1, hour: h, minute: m }, allowWhileIdle: true } }));
+    });
+    if (list.length) await LocalNotifications.schedule({ notifications: list });
     return true;
   } catch { return false; }
 }
+export async function notifyAt(when, title, body, go) {
+  if (!isNative) return;
+  try { if (!(await ensurePerm())) return; await LocalNotifications.schedule({ notifications: [{ id: FOCUS_ID, title, body, extra: { go }, schedule: { at: when, allowWhileIdle: true } }] }); } catch {}
+}
+export function cancelNotify() { if (isNative) LocalNotifications.cancel({ notifications: [{ id: FOCUS_ID }] }).catch(() => {}); }
 export function onReminderTap(fn) {
   if (!isNative) return;
-  LocalNotifications.addListener('localNotificationActionPerformed', e => fn(e.notification.id >= EYES_BASE ? 'eyes' : 'daily')).catch(() => {});
+  LocalNotifications.addListener('localNotificationActionPerformed', e => fn((e.notification.extra && e.notification.extra.go) || (e.notification.id >= EYES_BASE && e.notification.id < ROUT_BASE ? 'eyes-far' : 'breathe'))).catch(() => {});
 }
 
 /* ---------- app lifecycle ---------- */
 export function onBack(fn) { if (isNative) App.addListener('backButton', fn).catch(() => {}); }
 export function minimize() { App.minimizeApp().catch(() => {}); }
+export function exitApp() { if (isNative) App.exitApp().catch(() => {}); }
 export function onResume(fn) { if (isNative) App.addListener('resume', fn).catch(() => {}); }
 
 /* ---------- updates ----------
