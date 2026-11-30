@@ -2,8 +2,8 @@
   "appId": "bg.tihapauza.app",
   "appName": "Тиха пауза",
   "webDir": "www",
-  "backgroundColor": "#0B1413",
-  "android": { "backgroundColor": "#0B1413" },
+  "backgroundColor": "#141618",
+  "android": { "backgroundColor": "#141618" },
   "plugins": {
     "CapacitorUpdater": {
       "autoUpdate": false,
@@ -13,6 +13,6 @@
       "appReadyTimeout": 10000,
       "resetWhenUpdate": true
     },
-    "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#86D0BF" }
+    "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#9DC8F1" }
   }
 }
