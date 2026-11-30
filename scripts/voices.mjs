@@ -32,7 +32,7 @@ async function eleven(v, text) {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.voice}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, model_id: v.model || 'eleven_multilingual_v2', voice_settings: { stability: v.stability ?? 0.6, similarity_boost: 0.75, style: v.style ?? 0.15, speed: v.speed || 0.92 } }),
+    body: JSON.stringify({ text: v.prefix ? `${v.prefix} ${text}` : text, model_id: v.model || 'eleven_multilingual_v2', voice_settings: v.settings || { stability: v.stability ?? 0.6, similarity_boost: 0.75, style: v.style ?? 0.15, speed: v.speed || 0.92 } }),
   });
   if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${await r.text()}`);
   return Buffer.from(await r.arrayBuffer());
@@ -45,7 +45,7 @@ for (const v of cfg) {
   const dir = `www/voices/${v.id}`; mkdirSync(dir, { recursive: true });
   const keys = []; let made = 0, failed = 0;
   // настройките на гласа влизат в печата, за да се запише всичко наново при смяна на скорост и т.н.
-  const params = JSON.stringify({ speed: v.speed, rate: v.rate, stability: v.stability, model: v.model });
+  const params = JSON.stringify({ speed: v.speed, rate: v.rate, stability: v.stability, model: v.model, prefix: v.prefix, settings: v.settings });
   for (const text of phrases) {
     const spoken = fixes[text] || text;
     const k = phraseKey(text), file = `${dir}/${k}.mp3`, stamp = `${dir}/${k}.txt`, want = spoken + '\n' + params;
