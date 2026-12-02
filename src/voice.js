@@ -39,7 +39,16 @@ export async function checkTTS() {
       const bg = all.filter(v => v.lang === 'bg').filter(v => { const k = v.network + '|' + v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; });
       const en = all.filter(v => v.lang === 'en').sort((a, b) => (a.network === b.network ? 0 : a.network ? 1 : -1)).filter(v => { const k = v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => (a.country + a.name).localeCompare(b.country + b.name));
-      tts.voices = [...bg, ...en];
+      // Остават само избраните: американски № 6 и британски № 5 (по реда в списъка).
+      // Имената им се запомнят при първото зареждане, за да не се разместят при обновление на Google.
+      if (!S.enKeep || !S.enKeep.length) {
+        const us = en.filter(v => v.country === 'US'), gb = en.filter(v => v.country === 'GB');
+        S.enKeep = [us[5], gb[4]].filter(Boolean).map(v => v.name);
+        try { localStorage.setItem('tp.set', JSON.stringify(S)); } catch {}
+      }
+      const keep = en.filter(v => S.enKeep.includes(v.name));
+      if (S.ttsVoice && en.some(v => v.name === S.ttsVoice) && !keep.some(v => v.name === S.ttsVoice)) S.ttsVoice = '';
+      tts.voices = [...bg, ...keep];
     }
     catch { tts.ok = false; }
     return tts.ok;
@@ -57,8 +66,7 @@ export async function loadPhoneVoices() {
   return tts.voices;
 }
 export function englishLabel(v) {
-  const same = tts.voices.filter(x => x.lang === 'en' && x.country === v.country), n = same.indexOf(v) + 1;
-  return [`${v.country === 'GB' ? 'Британски' : 'Американски'} английски ${n}`, v.network ? 'Онлайн глас' : 'Работи и без интернет'];
+  return [`${v.country === 'GB' ? 'Британски' : 'Американски'} английски`, v.network ? 'Онлайн глас' : 'Работи и без интернет'];
 }
 export function selectedIsEnglish() { const v = tts.voices.find(x => x.name === S.ttsVoice); return !!(v && v.lang === 'en'); }
 export function phoneVoiceLabel(v, i) {
