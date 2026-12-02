@@ -1,6 +1,6 @@
 // Тънък слой над Android функциите. В браузър всичко има безопасен резервен вариант,
 // за да може интерфейсът да се пробва и без телефон.
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -55,6 +55,13 @@ export function breathHaptic(kind) {
 }
 export function cueHaptic() { if (S.vib) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); }
 export function testVibration() { Haptics.vibrate({ duration: 220 }).catch(() => {}); setTimeout(() => breathHaptic('out'), 600); }
+
+/* ---------- работа при заключен екран (собствен Android модул) ---------- */
+const BgSession = registerPlugin('BackgroundSession');
+let bgOn = false;
+export function bgStart(title, text) { if (!isNative) return; bgOn = true; BgSession.start({ title, text }).catch(() => { bgOn = false; }); }
+export function bgStop() { if (!isNative || !bgOn) return; bgOn = false; BgSession.stop().catch(() => {}); }
+export function onBgStop(fn) { if (isNative) BgSession.addListener('stop', () => { bgOn = false; fn(); }).catch(() => {}); }
 
 /* ---------- screen awake ---------- */
 export function awake(on) { (on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {}); }

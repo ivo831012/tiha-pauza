@@ -361,3 +361,11 @@ body.running .tabbar{transform:translate(-50%,140%);opacity:0}
 .updrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
 .updrow .tx{display:grid;gap:2px;flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .updrow .btn{flex:none}
+
+/* ---- v4: „За какво помага“, заспиване ---- */
+.infolink{display:inline-flex;align-items:center;gap:6px;border:none;background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:6px 12px 6px 9px;font-weight:600;font-size:.8rem;justify-self:start;margin-top:4px}
+.infolink svg{width:16px;height:16px;color:var(--accent)}
+p .infolink{display:flex;margin:0 auto 8px}
+.helps{margin:0;padding-left:20px;display:grid;gap:8px}
+.helps li{line-height:1.5}
+.sub.focus .hide-on-run{animation:none;opacity:0;pointer-events:none;height:0;overflow:hidden;margin:0;padding:0}

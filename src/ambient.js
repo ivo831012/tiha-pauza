@@ -71,3 +71,14 @@ export function ambientTimer(min, onEnd) {
   }
   emit();
 }
+
+/* Почти нечуваем шум по време на практика: браузърът не „приспива“ страницата,
+   докато от нея излиза звук, затова таймерите и гласът продължават при заключен екран. */
+let keep = null;
+export function keepAlive(on) {
+  const a = ac(); if (!a) return;
+  if (on && !keep) {
+    const g = a.createGain(); g.gain.value = 0.004; const s = a.createBufferSource(); s.buffer = noise(a, 'brown', 4); s.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 200; s.connect(f).connect(g).connect(a.destination); s.start(); keep = { s, g };
+  } else if (!on && keep) { try { keep.s.stop(); keep.g.disconnect(); } catch {} keep = null; }
+}

@@ -1,12 +1,13 @@
 import { PATTERNS, PHASE, MEDIT, MEDIT_OUTRO, EYES, STRETCH, GROUND, GROUND_SAY, METTA_SAY, SAY, MOODS, TIPS, WH, PMR_INTRO, PMR_RELAX, PMR, PMR_DONE, SLEEP, WALK, COLD, FOCUS, BOLT_LEVELS, PROGRAM, REVIEW_Q } from './content.js';
 import {
   isNative, WEB_VERSION, NATIVE_VERSION, store, S, saveS, ac, bell, tone, tapHaptic, breathHaptic, cueHaptic, testVibration,
-  awake, syncReminders, onReminderTap, onBack, minimize, onResume, exitApp, notifyAt, cancelNotify, ROUTINE_KINDS,
+  awake, syncReminders, onReminderTap, onBack, minimize, onResume, exitApp, notifyAt, cancelNotify, ROUTINE_KINDS, bgStart, bgStop, onBgStop,
   upd, onUpd, appReady, checkUpdate, applyUpdate, openApkDownload, openReleases,
 } from './native.js';
 import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE } from './voice.js';
 import { ANIMS, createBreathCanvas, demoState } from './anim.js';
-import { SOUNDS, amb, playAmbient, stopAmbient, setAmbientVolume, ambientTimer } from './ambient.js';
+import { SOUNDS, amb, playAmbient, stopAmbient, setAmbientVolume, ambientTimer, keepAlive } from './ambient.js';
+import { INFO } from './info.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -46,6 +47,7 @@ const I = {
   walk: P('<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.5-6.5L14 17v4M11.5 14.5L12.5 9l-3 1.5L8 13.5M12.5 9l2.5 2.5 3 1"/>'),
   music: P('<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
   hand: P('<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5a1.5 1.5 0 0 1 3 0v6M16 11V8a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7s-6-2-7.5-5L3 13a1.5 1.5 0 0 1 2.5-1.5L7 13"/>'),
+  info: P('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>'),
   update: P('<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 3.5v5h-5"/>'),
 };
 
@@ -99,9 +101,13 @@ function toast(text, btn, fn, ms = 4000) {
 
 /* ---------- active session ---------- */
 let active = null;
-function stopActive() { if (active) { const a = active; active = null; a.stop(); } hush(); awake(false); document.body.classList.remove('running'); }
-function beginSession() { ac(); awake(true); document.body.classList.add('running'); }
-function endSession(kind) { active = null; awake(false); document.body.classList.remove('running'); if (kind) afterSession(kind); }
+function stopActive() { if (active) { const a = active; active = null; a.stop(); } hush(); awake(false); bgStop(); keepAlive(false); document.body.classList.remove('running'); }
+const KIND_LABEL = { breathe: 'Дишане', medit: 'Медитация', eyes: 'Упражнения за очите', stretch: 'Разтягане', pmr: 'Мускулна релаксация', sleep: 'Заспиване', cold: 'Студен душ', walk: 'Медитация при ходене' };
+function beginSession(kind) {
+  ac(); awake(true); document.body.classList.add('running');
+  if (isNative) { keepAlive(true); bgStart('Тиха пауза · ' + (KIND_LABEL[kind] || 'практика'), 'Продължава и при заключен екран'); }
+}
+function endSession(kind) { active = null; awake(false); bgStop(); keepAlive(false); document.body.classList.remove('running'); if (kind) afterSession(kind); }
 
 /* ---------- log ---------- */
 function logSession(sec) {
@@ -194,7 +200,7 @@ function renderToday(v) {
 }
 
 /* =================================================================== BREATHE */
-const bSel = { pat: store.get('tp.bpat', 'box'), dur: store.get('tp.bdur', 3) };
+const bSel = { pat: store.get('tp.bpat', 'box'), dur: store.get('tp.bdur', 3), sleepAfter: store.get('tp.bsleep', false) };
 const B_DURS = [[1, '1 мин'], ['c4', '4 цикъла'], [3, '3 мин'], [5, '5 мин'], [10, '10 мин']];
 const durLabel = d => (bSel.pat === 'wimhof' ? `${whSel.rounds} рунда × ${whSel.breaths}` : d === 'c4' ? '4 цикъла' : d + ' мин');
 const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
@@ -217,7 +223,8 @@ function renderBreathe(v) {
   bRun.phases = p.ph; bRun.running = false;
   v.innerHTML = `<div class="view-in">
     <header class="head st hide-on-run"><span class="eyebrow">Дишане</span><h1>${esc(p.tag)}</h1></header>
-    <button class="pill press st hide-on-run" type="button" id="bPill">${esc(p.name)} · ${durLabel(bSel.dur)} ${chevDown}</button>
+    <button class="pill press st hide-on-run" type="button" id="bPill">${esc(p.name)} · ${durLabel(bSel.dur)}${bSel.sleepAfter ? ' · после сън' : ''} ${chevDown}</button>
+    <div class="st hide-on-run" style="margin-top:-14px">${infoLink(p.id)}</div>
     <div class="stage st">
       <div class="breath"><canvas id="bCv"></canvas></div>
       <div class="phase"><span class="ph" id="bPh">Готов ли си?</span><span class="cnt" id="bCnt">&nbsp;</span></div>
@@ -242,8 +249,10 @@ function openBreathSheet(v) {
     ${bSel.pat === 'wimhof' ? `<span class="eyebrow">Рундове</span><div class="chips wrap">${[2, 3, 4].map(r => `<button class="chip press" type="button" data-wr="${r}" aria-pressed="${r === whSel.rounds}">${r}</button>`).join('')}</div>
     <span class="eyebrow">Вдишвания в рунд</span><div class="chips wrap">${[20, 30, 40].map(r => `<button class="chip press" type="button" data-wb="${r}" aria-pressed="${r === whSel.breaths}">${r}</button>`).join('')}</div>`
     : `<span class="eyebrow">Продължителност</span><div class="chips wrap">${B_DURS.filter(d => d[0] !== 'c4' || bSel.pat === '478').map(d => `<button class="chip press" type="button" data-d="${d[0]}" aria-pressed="${d[0] === bSel.dur}">${d[1]}</button>`).join('')}</div>`}
+    <div class="list"><label class="setrow"><div class="tx"><b>После: заспиване</b><span>Гласът отпуска тялото, екранът изгасва, приложението се затваря</span></div><input class="switch" type="checkbox" id="shSleep" ${bSel.sleepAfter ? 'checked' : ''}></label></div>
     <button class="btn press" type="button" id="shDone">Готово</button>`;
   const bind = el => {
+    const ss = $('#shSleep', el); if (ss) ss.onchange = e => { bSel.sleepAfter = e.target.checked; store.set('tp.bsleep', bSel.sleepAfter); };
     $$('[data-p]', el).forEach(b => b.onclick = () => { bSel.pat = b.dataset.p; if (bSel.dur === 'c4' && bSel.pat !== '478') bSel.dur = 3; store.set('tp.bpat', bSel.pat); $('.sheet-in', el).innerHTML = draw(); bind(el); });
     $$('[data-d]', el).forEach(b => b.onclick = () => { bSel.dur = b.dataset.d === 'c4' ? 'c4' : +b.dataset.d; store.set('tp.bdur', bSel.dur); $$('[data-d]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     $$('[data-wr]', el).forEach(b => b.onclick = () => { whSel.rounds = +b.dataset.wr; store.set('tp.whr', whSel.rounds); $$('[data-wr]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -266,7 +275,7 @@ function runBreath(v) {
   const hasIn2 = p.ph.some(x => x[0] === 'in2');
   let i = 0, cyc = 0, t0 = 0, phaseEnd = 0, to = null, iv = null, stopped = false;
   const go = $('#bGo', v);
-  go.classList.add('on'); go.setAttribute('aria-label', 'Спри'); v.classList.add('focus'); beginSession();
+  go.classList.add('on'); go.setAttribute('aria-label', 'Спри'); v.classList.add('focus'); beginSession('breathe');
   const cur = () => breathState(0).b;
   const setPhase = (k, s, idx) => {
     const b0 = cur(), target = k === 'in' ? (hasIn2 ? 0.82 : 1) : k === 'in2' ? 1 : k === 'hold' ? b0 : 0;
@@ -293,7 +302,7 @@ function runBreath(v) {
     $('#bPh', v).textContent = done ? 'Браво' : 'Готов ли си?'; $('#bCnt', v).innerHTML = '&nbsp;';
     go.classList.remove('on'); go.setAttribute('aria-label', 'Започни');
     $('#bLeft', v).textContent = done ? 'Забележи как се чувстваш сега.' : ' '; $('#bBar', v).style.width = done ? '100%' : '0';
-    if (done) { bell(528, 3.5); say(SAY.breathDone); endSession('breathe'); }
+    if (done) { bell(528, 3.5); if (bSel.sleepAfter) { endSession('breathe'); sleepAfterBreath(); } else { say(SAY.breathDone); endSession('breathe'); } }
     logSession(el);
   }
   active = { kind: 'breathe', stop: () => finish(false) };
@@ -311,6 +320,7 @@ function renderMeditate(v) {
   v.innerHTML = `<div class="view-in">
     <header class="head st hide-on-run"><span class="eyebrow">Медитация</span><h1>Седни удобно</h1></header>
     <button class="pill press st hide-on-run" type="button" id="mPill">${esc(m.name)} · ${mSel.dur} мин ${chevDown}</button>
+    <div class="st hide-on-run" style="margin-top:-14px">${infoLink(mSel.type)}</div>
     <div class="stage st">
       <div class="mring" id="mRing"><div class="breath"></div>
         <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="bgc" cx="100" cy="100" r="92"/><circle class="fgc" id="mArc" cx="100" cy="100" r="92" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
@@ -355,7 +365,7 @@ function runMedit(v) {
   const type = mSel.type, m = MEDIT[type], total = mSel.dur * 60, arc = $('#mArc', v), go = $('#mGo', v), pr = $('#mPrompt', v);
   let t0 = performance.now(), iv, lastBell = 0, stopped = false, spoken = '', lastG = 0;
   const setPrompt = t => { if (!mSel.text) t = ''; if (pr.dataset.t === t) return; pr.dataset.t = t; pr.classList.add('fade'); setTimeout(() => { pr.textContent = t; pr.classList.remove('fade'); }, 800); };
-  go.classList.add('on'); v.classList.add('focus'); $('#mRing', v).classList.add('on'); $('#mState', v).textContent = 'остават'; beginSession(); bell(432, 4, 0.25);
+  go.classList.add('on'); v.classList.add('focus'); $('#mRing', v).classList.add('on'); $('#mState', v).textContent = 'остават'; beginSession('medit'); bell(432, 4, 0.25);
   const first = promptAt(type, 0, total); spoken = first; if (mSel.bg) { playAmbient(mSel.bg); setAmbientVolume(0.4); }
   setTimeout(() => { if (!stopped) say(type === 'silence' ? [m.intro] : [m.intro, first]); }, 1500);
   function tick() {
@@ -387,11 +397,11 @@ function runMedit(v) {
 
 /* =================================================================== sequence runner */
 function runSeq(steps, h) {
-  let i = -1, t0, raf, stopped = false; const T0 = performance.now();
+  let i = -1, t0, iv, stopped = false; const T0 = performance.now();
   function go(n) { i = n; if (i >= steps.length) return end(true); t0 = performance.now(); h.onStep(steps[i], i); if (i > 0) bell(660, 1.4, 0.12); }
-  function loop(now) { if (stopped) return; const el = (now - t0) / 1000; if (el >= steps[i].d) { go(i + 1); if (stopped) return; } else h.onTick(steps[i], el, i); raf = requestAnimationFrame(loop); }
-  function end(done) { if (stopped) return; stopped = true; cancelAnimationFrame(raf); h.onDone(done, (performance.now() - T0) / 1000); }
-  go(0); raf = requestAnimationFrame(loop);
+  function loop() { if (stopped) return; const el = (performance.now() - t0) / 1000; if (el >= steps[i].d) go(i + 1); else h.onTick(steps[i], el, i); }
+  function end(done) { if (stopped) return; stopped = true; clearInterval(iv); h.onDone(done, (performance.now() - T0) / 1000); }
+  go(0); iv = setInterval(loop, 200);
   return { stop: () => end(false), skip: () => { if (!stopped) go(i + 1); } };
 }
 
@@ -406,7 +416,7 @@ const DIRS = { l: [-74, 0], r: [74, 0], u: [0, -36], d: [0, 36], ul: [-62, -30],
 function renderEyes(v) {
   v.innerHTML = `<div class="view-in">
     <header class="head st hide-on-run"><span class="eyebrow">Очи · около 3½ минути</span><h1>Гледай в стаята, не в екрана</h1>
-      <p class="lede">Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.</p></header>
+      <p class="lede">Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.</p>${infoLink('eyes')}</header>
     <div class="eyeart st" id="eArt">${EYE_SVG}</div>
     <div class="cue st" id="eCue">&nbsp;</div>
     <p class="small muted center st" id="eSay" style="max-width:40ch;justify-self:center">${EYES.length} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.</p>
@@ -440,7 +450,7 @@ async function runEyes(v, start, single) {
     const [x, y] = DIRS[dir] || [0, 0]; iris.style.transition = ''; iris.style.transform = `translate(${x}px,${y}px)${dir === 'near' ? ' scale(1.18)' : dir === 'far' ? ' scale(.86)' : ''}`;
   };
   const cueText = t => { cue.textContent = t || ' '; cue.classList.remove('pop'); void cue.offsetWidth; cue.classList.add('pop'); };
-  go.classList.add('on'); v.classList.add('focus'); $('#eSkip', v).disabled = single; beginSession();
+  go.classList.add('on'); v.classList.add('focus'); $('#eSkip', v).disabled = single; beginSession('eyes');
   const finish = done => {
     if (stopped) return; stopped = true; timers.forEach(clearTimeout); cancelAnimationFrame(rafId); skipFn && skipFn();
     go.classList.remove('on'); v.classList.remove('focus'); $('#eSkip', v).disabled = true; setDir(null); dots.forEach(d => d.classList.remove('on', 'done'));
@@ -507,7 +517,7 @@ function renderMore(v) {
 /* =================================================================== STRETCH */
 function renderStretch(el) {
   el.innerHTML = `<div class="view-in">${backBtn()}
-    <header class="head st"><span class="eyebrow">Разтягане на бюрото</span><h1>Врат, рамене, гръб</h1><p class="lede">Бавно и без болка. Камбанката отбелязва смяната.</p></header>
+    <header class="head st"><span class="eyebrow">Разтягане на бюрото</span><h1>Врат, рамене, гръб</h1><p class="lede">Бавно и без болка. Камбанката отбелязва смяната.</p>${infoLink('stretch')}</header>
     <div class="scard st"><span class="eyebrow" id="sNo">10 движения · около 4½ минути</span><div class="name" id="sName">Готов за пауза?</div>
       <p class="muted" id="sHow">Седни в предната част на стола, стъпалата на пода.</p><div class="clock" id="sClock">—</div>
       <div class="progress" style="width:100%"><i id="sBar"></i></div>
@@ -521,7 +531,7 @@ function renderStretch(el) {
   $('#sSkip', el).onclick = () => active && active.skip && active.skip();
   $('#sGo', el).onclick = () => {
     if (active && active.kind === 'stretch') { stopActive(); return; } stopActive();
-    const go = $('#sGo', el); go.classList.add('on'); $('#sSkip', el).disabled = false; beginSession();
+    const go = $('#sGo', el); go.classList.add('on'); $('#sSkip', el).disabled = false; beginSession('stretch');
     const swap = n => { n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); };
     const seq = runSeq(STRETCH, {
       onStep(s, i) { $('#sNo', el).textContent = `Движение ${i + 1} от ${STRETCH.length}`; $('#sName', el).textContent = s.n; $('#sHow', el).textContent = s.how; swap($('#sName', el)); swap($('#sHow', el)); drawList(i); say([s.n + '.', s.how]); },
@@ -551,7 +561,7 @@ function renderGround(el) {
       <div class="st"><button class="btn press" type="button" id="gNext">${gStep < 4 ? 'Напред' : 'Готово'}</button></div>`;
   };
   const draw = () => {
-    el.innerHTML = `<div class="view-in">${backBtn()}<header class="head"><span class="eyebrow">Заземяване 5-4-3-2-1</span></header>${body()}</div>`;
+    el.innerHTML = `<div class="view-in">${backBtn()}<header class="head"><span class="eyebrow">Заземяване 5-4-3-2-1</span>${gStep === 0 ? infoLink('ground') : ''}</header>${body()}</div>`;
     stagger(el); enter(el);
     if (gStep < GROUND.length) {
       if (gT0) say([GROUND_SAY[gStep], GROUND[gStep][2]]);
@@ -573,7 +583,7 @@ function renderJournal(el) {
   if (el._mode === 'review') return renderReview(el);
   let mood = null;
   el.innerHTML = `<div class="view-in">${backBtn()}
-    <header class="head st"><span class="eyebrow">Дневник</span><h1>Три добри неща</h1><p class="lede">Записите остават само на този телефон.</p></header>
+    <header class="head st"><span class="eyebrow">Дневник</span><h1>Три добри неща</h1><p class="lede">Записите остават само на този телефон.</p>${infoLink('journal')}</header>
     <div class="chips wrap st"><button class="chip press" type="button" aria-pressed="true">Три добри неща</button><button class="chip press" type="button" id="jRev">Вечерен преглед</button></div>
     <form class="view-in st" id="jForm" style="gap:18px">
       <div class="field"><span class="lbl">Как се чувстваш?</span><div class="moods" id="jMood">${MOODS.map((m, i) => `<button class="press" type="button" data-m="${i}" aria-pressed="false"><i style="background:${m[1]}"></i>${m[0]}</button>`).join('')}</div></div>
@@ -734,7 +744,7 @@ function runWimHof(v) {
   const origGo = go.onclick;
   const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
   const setB = (b1, dur, i) => Object.assign(bRun, { running: true, i, start: performance.now(), dur, b0: breathState(0).b, b1 });
-  go.classList.add('on'); v.classList.add('focus'); beginSession();
+  go.classList.add('on'); v.classList.add('focus'); beginSession('breathe');
   const finish = done => {
     if (stopped) return; stopped = true; timers.forEach(clearTimeout); tapRes && tapRes(); bRun.running = false; v.classList.remove('focus');
     go.classList.remove('on'); go.onclick = origGo;
@@ -782,7 +792,7 @@ function runWimHof(v) {
 /* =================================================================== PMR */
 function renderPMR(el) {
   el.innerHTML = `<div class="view-in">${backBtn()}
-    <header class="head st"><span class="eyebrow">Прогресивна мускулна релаксация · 5 мин</span><h1>Стегни и отпусни</h1><p class="lede">Стягаш група мускули за 5 секунди и после я отпускаш. Разликата учи тялото как се отпуска.</p></header>
+    <header class="head st"><span class="eyebrow">Прогресивна мускулна релаксация · 5 мин</span><h1>Стегни и отпусни</h1><p class="lede">Стягаш група мускули за 5 секунди и после я отпускаш. Разликата учи тялото как се отпуска.</p>${infoLink('pmr')}</header>
     <div class="scard st"><span class="eyebrow" id="pNo">${PMR.length} групи мускули</span><div class="name" id="pName">Седни или легни удобно</div>
       <p class="muted" id="pHow">Стягай силно, но без болка.</p><div class="clock" id="pClock">—</div>
       <div class="fab-row" style="justify-content:flex-start">${fabHTML('pGo')}<button class="iconbtn press" type="button" data-tog="voice" aria-label="Глас" aria-pressed="${S.voice}">${I.voice}</button></div></div></div>`;
@@ -793,7 +803,7 @@ function runPMR(el) {
   let stopped = false; const timers = [], T0 = performance.now(), go = $('#pGo', el);
   const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
   const count = async (n, lbl) => { for (let s = n; s > 0 && !stopped; s--) { $('#pClock', el).textContent = s; await wait(1000); } };
-  go.classList.add('on'); beginSession();
+  go.classList.add('on'); beginSession('pmr');
   const finish = done => {
     if (stopped) return; stopped = true; timers.forEach(clearTimeout); go.classList.remove('on'); $('#pClock', el).textContent = '—';
     $('#pName', el).textContent = done ? 'Готово' : 'Седни или легни удобно'; $('#pHow', el).textContent = done ? PMR_DONE : 'Стягай силно, но без болка.';
@@ -820,7 +830,7 @@ const TIMERS = [[0, 'Без'], [10, '10 мин'], [20, '20 мин'], [30, '30 м
 function renderSounds(el) {
   const draw = () => {
     el.innerHTML = `<div class="view-in">${backBtn()}
-      <header class="head st"><span class="eyebrow">Фонови звуци</span><h1>Звук за отпускане</h1><p class="lede">Звуците се създават в телефона, без интернет. Може да ги пуснеш и под медитацията.</p></header>
+      <header class="head st"><span class="eyebrow">Фонови звуци</span><h1>Звук за отпускане</h1><p class="lede">Звуците се създават в телефона, без интернет. Може да ги пуснеш и под медитацията.</p>${infoLink('sounds')}</header>
       <div class="cards st">${SOUNDS.map(s => `<button class="card qcard press" type="button" data-snd="${s.id}" aria-pressed="${amb.id === s.id}" style="${amb.id === s.id ? 'box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft)' : ''}"><span class="ic">${amb.id === s.id ? I.stop : I.play}</span><div><b>${s.name}</b><br><span>${amb.id === s.id ? 'свири' : 'натисни, за да пуснеш'}</span></div></button>`).join('')}</div>
       <div class="sect st"><span class="eyebrow">Сила</span><input type="range" id="sVol" min="0.05" max="1" step="0.05" value="${amb.vol}" style="width:100%;accent-color:var(--accent)"></div>
       <div class="sect st"><span class="eyebrow">Изключи след</span><div class="chips wrap">${TIMERS.map(([m, l]) => `<button class="chip press" type="button" data-tm="${m}" aria-pressed="${(S.sndTimer || 0) === m}">${l}</button>`).join('')}</div>
@@ -836,50 +846,84 @@ function renderSounds(el) {
 }
 
 /* =================================================================== SLEEP */
+const SLEEP_PATS = ['478', 'ext', 'coh', 'box'];
+const sleepSel = { pat: store.get('tp.slpat', '478'), len: store.get('tp.sllen', 'c4'), scan: store.get('tp.slscan', true) };
+const SLEEP_LENS = [['c4', '4 цикъла'], [3, '3 мин'], [5, '5 мин'], [10, '10 мин']];
 function renderSleep(el) {
+  const chip = (attr, val, cur, label) => `<button class="chip press" type="button" ${attr}="${val}" aria-pressed="${cur === val}">${label}</button>`;
   el.innerHTML = `<div class="view-in">${backBtn()}
-    <header class="head st"><span class="eyebrow">Заспиване · около 15 мин</span><h1>Лека нощ</h1><p class="lede">Четири цикъла дишане 4-7-8, после отпускане на тялото. Екранът и гласът постепенно затихват, звукът спира по таймера и приложението се затваря.</p></header>
-    <div class="sect st"><span class="eyebrow">Фонов звук</span><div class="chips wrap">${[['', 'Без'], ...SOUNDS.map(s => [s.id, s.name])].map(([id, n]) => `<button class="chip press" type="button" data-ss="${id}" aria-pressed="${(S.sleepSnd || '') === id}">${n}</button>`).join('')}</div></div>
-    <div class="sect st"><span class="eyebrow">Звукът спира след</span><div class="chips wrap">${[[10, '10 мин'], [20, '20 мин'], [30, '30 мин'], [45, '45 мин']].map(([m, l]) => `<button class="chip press" type="button" data-sm="${m}" aria-pressed="${(S.sleepMin || 20) === m}">${l}</button>`).join('')}</div></div>
+    <header class="head st hide-on-run"><span class="eyebrow">Заспиване</span><h1>Лека нощ</h1>
+      <p class="lede">Легни, натисни бутона и остави телефона. Дишаш, после гласът отпуска тялото, екранът изгасва сам, звукът затихва и приложението се затваря.</p>${infoLink('sleep')}</header>
+    <div class="sect st hide-on-run"><span class="eyebrow">Дишане</span><div class="chips wrap">${SLEEP_PATS.map(id => chip('data-sp', id, sleepSel.pat, PATTERNS.find(p => p.id === id).name)).join('')}</div>
+      <div class="chips wrap">${SLEEP_LENS.map(([v, l]) => chip('data-sl', String(v), String(sleepSel.len), l)).join('')}</div></div>
+    <div class="list st hide-on-run"><label class="setrow"><div class="tx"><b>Отпускане на тялото след дишането</b><span>Около 3 минути, с все по-тих глас</span></div><input class="switch" type="checkbox" id="slScan" ${sleepSel.scan ? 'checked' : ''}></label></div>
+    <div class="sect st hide-on-run"><span class="eyebrow">Фонов звук</span><div class="chips wrap">${[['', 'Без'], ...SOUNDS.map(s => [s.id, s.name])].map(([id, n]) => chip('data-ss', id, S.sleepSnd || '', n)).join('')}</div></div>
+    <div class="sect st hide-on-run"><span class="eyebrow">Звукът спира след</span><div class="chips wrap">${[[10, '10 мин'], [20, '20 мин'], [30, '30 мин'], [45, '45 мин']].map(([m, l]) => chip('data-sm', String(m), String(S.sleepMin || 20), l)).join('')}</div></div>
     <div class="breath st" style="width:min(60vw,240px)"><canvas id="slCv"></canvas></div>
     <div class="phase st"><span class="ph" id="slPh">&nbsp;</span><span class="cnt" id="slCnt">&nbsp;</span></div>
     <div class="fab-row st">${fabHTML('slGo')}</div></div>
     <div id="slDim" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 4s;z-index:4"></div>`;
-  $$('[data-ss]', el).forEach(b => b.onclick = () => { S.sleepSnd = b.dataset.ss; saveS(); $$('[data-ss]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-  $$('[data-sm]', el).forEach(b => b.onclick = () => { S.sleepMin = +b.dataset.sm; saveS(); $$('[data-sm]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-  const st = { running: false, i: 0, start: 0, dur: 1, b0: 0.2, b1: 0.2, phases: [['in', 4], ['hold', 7], ['outm', 8]] };
-  const cv = createBreathCanvas($('#slCv', el), t => { if (!st.running) return { b: 0.2 + 0.08 * Math.sin(t * 0.5), i: 0, f: 0, phases: st.phases, running: false }; const f = Math.min(1, (performance.now() - st.start) / (st.dur * 1000)); return { b: st.b0 + (st.b1 - st.b0) * ease(f), i: st.i, f, phases: st.phases, running: true }; }, () => S.anim);
-  recolorFns.add(cv.recolor);
-  $('#slGo', el).onclick = () => { if (active && active.kind === 'sleep') { stopActive(); return; } stopActive(); runSleep(el, st); };
+  const pick = (attr, fn) => $$(`[${attr}]`, el).forEach(b => b.onclick = () => { fn(b.getAttribute(attr)); $$(`[${attr}]`, el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  pick('data-sp', v => { sleepSel.pat = v; store.set('tp.slpat', v); el._st.phases = PATTERNS.find(p => p.id === v).ph; });
+  pick('data-sl', v => { sleepSel.len = v === 'c4' ? 'c4' : +v; store.set('tp.sllen', sleepSel.len); });
+  pick('data-ss', v => { S.sleepSnd = v; saveS(); });
+  pick('data-sm', v => { S.sleepMin = +v; saveS(); });
+  $('#slScan', el).onchange = e => { sleepSel.scan = e.target.checked; store.set('tp.slscan', sleepSel.scan); };
+  const st = { running: false, i: 0, start: 0, dur: 1, b0: 0.2, b1: 0.2, phases: PATTERNS.find(p => p.id === sleepSel.pat).ph };
+  el._st = st;
+  if (el._cv) { recolorFns.delete(el._cv.recolor); el._cv.destroy(); }
+  el._cv = createBreathCanvas($('#slCv', el), t => { if (!st.running) return { b: 0.2 + 0.08 * Math.sin(t * 0.5), i: 0, f: 0, phases: st.phases, running: false }; const f = Math.min(1, (performance.now() - st.start) / (st.dur * 1000)); return { b: st.b0 + (st.b1 - st.b0) * ease(f), i: st.i, f, phases: st.phases, running: true }; }, () => S.anim);
+  recolorFns.add(el._cv.recolor);
+  $('#slGo', el).onclick = () => { if (active && active.kind === 'sleep') { stopActive(); return; } stopActive(); runSleep(el, st, false); };
 }
-function runSleep(el, st) {
+/** skipBreath: директно към отпускането (след дишане от раздела „Дишане“). */
+function runSleep(el, st, skipBreath) {
   let stopped = false; const timers = [], T0 = performance.now(), go = $('#slGo', el), dim = $('#slDim', el);
+  const view = el.querySelector('.view-in');
   const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
-  const setB = (b1, dur, i) => Object.assign(st, { running: true, i, start: performance.now(), dur, b0: st.b1, b1 });
-  go.classList.add('on'); beginSession(); if (S.sleepSnd) { playAmbient(S.sleepSnd); setAmbientVolume(0.45); }
+  const setB = (b1, dur, i) => Object.assign(st, { running: true, i, start: performance.now(), dur, b0: st.running ? st.b1 : 0.2, b1 });
+  go.classList.add('on'); view.classList.add('focus'); el.classList.add('focus'); beginSession('sleep');
+  if (S.sleepSnd) { playAmbient(S.sleepSnd); setAmbientVolume(0.45); }
+  const goodnight = () => { bgStop(); keepAlive(false); exitApp(); };
   const finish = done => {
-    if (stopped) return; stopped = true; timers.forEach(clearTimeout); go.classList.remove('on'); st.running = false; dim.style.opacity = 0;
+    if (stopped) return; stopped = true; timers.forEach(clearTimeout); go.classList.remove('on'); st.running = false;
+    view.classList.remove('focus'); el.classList.remove('focus');
     $('#slPh', el).innerHTML = '&nbsp;'; $('#slCnt', el).innerHTML = '&nbsp;';
+    logSession((performance.now() - T0) / 1000);
     if (done) {
-      endSession('sleep'); logSession((performance.now() - T0) / 1000);
-      if (S.sleepSnd) ambientTimer(S.sleepMin || 20, () => exitApp()); else setTimeout(exitApp, 60000);
-    } else { stopAmbient(); logSession((performance.now() - T0) / 1000); }
+      // фоновата сесия остава, докато звукът затихне, после приложението се затваря
+      active = null; document.body.classList.remove('running'); afterSession('sleep');
+      if (S.sleepSnd && amb.id) ambientTimer(S.sleepMin || 20, goodnight); else timers.push(setTimeout(goodnight, 20000));
+    } else { dim.style.opacity = 0; stopAmbient(); }
   };
   active = { kind: 'sleep', stop: () => finish(false) };
   (async () => {
-    say(SLEEP.intro); await wait(6000);
-    for (let c = 0; c < 4 && !stopped; c++) {
-      for (const [k, s] of st.phases) {
-        if (stopped) return;
-        $('#slPh', el).textContent = PHASE[k]; setB(k === 'in' ? 1 : k === 'hold' ? st.b1 : 0, s, st.phases.findIndex(x => x[0] === k));
-        if (c === 0) say(PHASE[k] + '.'); breathHaptic(k === 'in' ? 'in' : k === 'hold' ? 'hold' : 'out');
-        for (let x = s; x > 0 && !stopped; x--) { $('#slCnt', el).textContent = x; await wait(1000); }
+    if (!skipBreath) {
+      const p = PATTERNS.find(x => x.id === sleepSel.pat), cl = p.ph.reduce((a, x) => a + x[1], 0);
+      const cycles = sleepSel.len === 'c4' ? 4 : Math.max(1, Math.round((sleepSel.len * 60) / cl));
+      say('Легни удобно и остави телефона до себе си.'); await wait(4000);
+      for (let c = 0; c < cycles && !stopped; c++) {
+        for (let j = 0; j < p.ph.length && !stopped; j++) {
+          const [k, s] = p.ph[j];
+          $('#slPh', el).textContent = PHASE[k]; setB(k.startsWith('in') ? 1 : k === 'hold' ? st.b1 : 0, s, j);
+          if (c < 2 && s >= 2.5) say(PHASE[k] + '.', { volume: c ? 0.7 : 1 });
+          breathHaptic(k.startsWith('in') ? 'in' : k === 'hold' ? 'hold' : 'out');
+          for (let x = Math.ceil(s); x > 0 && !stopped; x--) { $('#slCnt', el).textContent = x; await wait((s / Math.ceil(s)) * 1000); }
+        }
+        if (c === 1) awake(false); // екранът може да изгасне сам, практиката продължава
       }
+    } else awake(false);
+    if (stopped) return;
+    $('#slPh', el).innerHTML = '&nbsp;'; $('#slCnt', el).innerHTML = '&nbsp;'; st.running = false; dim.style.opacity = 0.7;
+    if (sleepSel.scan) {
+      for (let i = 0; i < SLEEP.scan.length && !stopped; i++) { say(SLEEP.scan[i], { volume: Math.max(0.3, 0.9 - i * 0.12) }); dim.style.opacity = Math.min(0.97, 0.7 + i * 0.05); await wait(30000); }
     }
-    $('#slPh', el).innerHTML = '&nbsp;'; $('#slCnt', el).innerHTML = '&nbsp;'; st.running = false; dim.style.opacity = 0.6;
-    for (let i = 0; i < SLEEP.scan.length && !stopped; i++) { say(SLEEP.scan[i], { volume: Math.max(0.35, 1 - i * 0.12) }); dim.style.opacity = Math.min(0.95, 0.6 + i * 0.07); await wait(32000); }
-    if (!stopped) { say(SLEEP.end, { volume: 0.3 }); await wait(4000); finish(true); }
+    if (!stopped) { say(SLEEP.end, { volume: 0.3 }); dim.style.opacity = 0.97; await wait(4000); finish(true); }
   })();
+}
+function sleepAfterBreath() {
+  closeSub(true); openSub('sleep');
+  setTimeout(() => { const el = subs.sleep; if (el && !active) runSleep(el, el._st, true); }, 700);
 }
 
 /* =================================================================== PROGRAM */
@@ -908,7 +952,7 @@ function renderBolt(el) {
   const max = Math.max(40, ...log.map(x => x.s));
   el.innerHTML = `<div class="view-in">${backBtn()}
     <header class="head st"><span class="eyebrow">Тест за задържане на дъха (BOLT)</span><h1>Колко спокойно дишаш</h1>
-      <p class="lede">Седни спокойно за минута. Вдишай нормално през носа, издишай нормално и запуши носа. Натисни „Старт“. Натисни „Спрях“ при първото желание за въздух, не когато вече не издържаш.</p></header>
+      <p class="lede">Седни спокойно за минута. Вдишай нормално през носа, издишай нормално и запуши носа. Натисни „Старт“. Натисни „Спрях“ при първото желание за въздух, не когато вече не издържаш.</p>${infoLink('bolt')}</header>
     <div class="scard st" style="justify-items:center;text-align:center"><div class="clock" id="boClock">0</div><span class="muted small">секунди</span>
       <button class="btn press" type="button" id="boGo">Старт</button><p class="small muted" id="boRes">${log.length ? 'Последно: ' + log[log.length - 1].s + ' с · ' + level(log[log.length - 1].s) : 'Прави теста сутрин, веднъж седмично.'}</p></div>
     ${log.length ? `<div class="card st"><h3>История</h3><div class="week">${log.slice(-7).map(x => `<div><i style="height:${Math.max(4, (x.s / max) * 60)}px"></i><span>${x.s}</span></div>`).join('')}</div></div>` : ''}
@@ -926,13 +970,13 @@ function renderCold(el) {
   const c = store.get('tp.cold', { lvl: 0, last: '' }), target = Math.min(120, 15 + c.lvl * 15), today = dayKey(new Date());
   el.innerHTML = `<div class="view-in">${backBtn()}
     <header class="head st"><span class="eyebrow">Студен душ · ниво ${c.lvl + 1}</span><h1>${target} секунди студ</h1>
-      <p class="lede">Започни с топла вода, после пусни студената. Дишай бавно, с дълго издишване. Всеки ден, в който завършиш, добавя 15 секунди, до 2 минути.</p></header>
+      <p class="lede">Започни с топла вода, после пусни студената. Дишай бавно, с дълго издишване. Всеки ден, в който завършиш, добавя 15 секунди, до 2 минути.</p>${infoLink('cold')}</header>
     <div class="scard st" style="justify-items:center;text-align:center"><div class="clock" id="coClock">${target}</div>
       <div class="fab-row">${fabHTML('coGo')}</div><p class="small muted">${c.last === today ? 'Днес вече го направи. Браво!' : 'Натисни, когато пуснеш студената вода.'}</p></div>
     <p class="note st">Не е подходящо при сърдечни проблеми и високо кръвно. Не стой под студена вода, ако ти се завие свят.</p></div>`;
   $('#coGo', el).onclick = () => {
     if (active && active.kind === 'cold') { stopActive(); return; } stopActive();
-    let stopped = false, left = target; const go = $('#coGo', el); go.classList.add('on'); beginSession(); say(COLD.start);
+    let stopped = false, left = target; const go = $('#coGo', el); go.classList.add('on'); beginSession('cold'); say(COLD.start);
     const iv = setInterval(() => {
       left--; $('#coClock', el).textContent = left;
       if (left === Math.floor(target / 2)) say(COLD.mid);
@@ -958,7 +1002,7 @@ function renderFocus(el) {
   const [w, b] = FOCUS_MODES[focus.mode];
   el.innerHTML = `<div class="view-in">${backBtn()}
     <header class="head st"><span class="eyebrow">Фокус с паузи</span><h1>${w} минути работа, ${b} пауза</h1>
-      <p class="lede">Работиш спокойно, а когато дойде паузата, телефонът ще те извика, дори ако приложението е затворено.</p></header>
+      <p class="lede">Работиш спокойно, а когато дойде паузата, телефонът ще те извика, дори ако приложението е затворено.</p>${infoLink('focus')}</header>
     <div class="chips wrap st">${FOCUS_MODES.map(([a, c], i) => `<button class="chip press" type="button" data-fm="${i}" aria-pressed="${i === focus.mode}">${a} / ${c}</button>`).join('')}</div>
     <div class="scard st" style="justify-items:center;text-align:center"><span class="eyebrow" id="foPh">${focus.phase === 'work' ? 'Работа' : focus.phase === 'break' ? 'Пауза' : 'Готов ли си?'}</span>
       <div class="clock" id="foClock">${focus.phase ? fmt((focus.endAt - Date.now()) / 1000) : fmt(w * 60)}</div>
@@ -997,7 +1041,7 @@ function stopFocus() { focus.phase = null; cancelNotify(); }
 function renderWalk(el) {
   el.innerHTML = `<div class="view-in">${backBtn()}
     <header class="head st"><span class="eyebrow">Медитация при ходене</span><h1>Стъпка по стъпка</h1>
-      <p class="lede">Гласът те води по време на разходка. Сложи слушалки или дръж телефона в ръка. Екранът ще потъмнее, но остава включен, за да не спре гласът.</p></header>
+      <p class="lede">Гласът те води по време на разходка. Сложи слушалки или дръж телефона в ръка. Може да заключиш телефона, гласът продължава.</p>${infoLink('walk')}</header>
     <div class="chips wrap st">${[5, 10, 15].map(m => `<button class="chip press" type="button" data-wm="${m}" aria-pressed="${(S.walkMin || 10) === m}">${m} мин</button>`).join('')}</div>
     <div class="scard st" style="justify-items:center;text-align:center"><div class="clock" id="wkClock">${fmt((S.walkMin || 10) * 60)}</div><p class="prompt" id="wkTxt" style="min-height:3em">${esc(WALK.intro)}</p>
       <div class="fab-row">${fabHTML('wkGo')}</div></div></div>
@@ -1007,7 +1051,7 @@ function renderWalk(el) {
 }
 function runWalk(el) {
   const total = (S.walkMin || 10) * 60, go = $('#wkGo', el), dim = $('#wkDim', el), T0 = performance.now();
-  let stopped = false, k = 0, next = 25; go.classList.add('on'); beginSession(); say(WALK.intro);
+  let stopped = false, k = 0, next = 25; go.classList.add('on'); beginSession('walk'); say(WALK.intro);
   const showDim = () => { dim.style.opacity = 0.92; dim.style.pointerEvents = 'auto'; };
   const dimT = setTimeout(showDim, 15000);
   dim.onclick = () => { dim.style.opacity = 0; dim.style.pointerEvents = 'none'; setTimeout(() => { if (!stopped) showDim(); }, 8000); };
@@ -1090,6 +1134,19 @@ function renderReview(el) {
     logSession(60); toast('Записано. Лека нощ.'); el._mode = ''; renderJournal(el); stagger(el);
   });
 }
+
+
+/* =================================================================== INFO: „За какво помага“ */
+function infoLink(key) { return INFO[key] ? `<button class="infolink press" type="button" data-info="${key}">${I.info}За какво помага</button>` : ''; }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-info]'); if (!b) return;
+  const x = INFO[b.dataset.info]; if (!x) return;
+  openSheet(`<span class="eyebrow">За какво помага</span><h2>${esc(x.t)}</h2><p class="lede">${esc(x.what)}</p>
+    <ul class="helps">${x.helps.map(h => `<li>${esc(h)}</li>`).join('')}</ul>
+    ${x.tip ? `<p class="small"><b>Съвет:</b> ${esc(x.tip)}</p>` : ''}${x.caution ? `<p class="note">${esc(x.caution)}</p>` : ''}
+    <button class="btn press" type="button" id="infoOk">Разбрах</button>`, el => { $('#infoOk', el).onclick = closeSheet; });
+});
+onBgStop(() => stopActive());
 
 /* ---------- registries & boot ---------- */
 const RENDER = { today: renderToday, breathe: renderBreathe, meditate: renderMeditate, eyes: renderEyes, more: renderMore };
