@@ -369,3 +369,22 @@ p .infolink{display:flex;margin:0 auto 8px}
 .helps{margin:0;padding-left:20px;display:grid;gap:8px}
 .helps li{line-height:1.5}
 .sub.focus .hide-on-run{animation:none;opacity:0;pointer-events:none;height:0;overflow:hidden;margin:0;padding:0}
+
+/* ---- Ум: игри ---- */
+.gbar{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.92rem;color:var(--muted)}
+.gbar b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ggrid{display:grid;gap:8px;width:100%;max-width:440px;justify-self:center}
+.ggrid.sq{max-width:320px}
+.gcell{border:none;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-family:var(--f-display);font-weight:400;font-size:1.25rem;aspect-ratio:1;display:grid;place-items:center;transition:background .25s,color .25s,transform .25s var(--spring),opacity .3s}
+.gcell.done{background:var(--accent-soft);color:var(--muted);opacity:.55}
+.gcell.tile{aspect-ratio:1}
+.gcell.lit{background:var(--accent);box-shadow:0 0 24px var(--accent);transform:scale(1.04)}
+.gcell.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.stroop{font-family:var(--f-display);font-weight:500;font-size:clamp(2rem,10vw,3rem);text-align:center;min-height:1.6em;letter-spacing:.02em}
+.stroop.pop{animation:pop .35s var(--spring)}
+.card2 .face{opacity:0;transform:scale(.6);transition:opacity .25s,transform .35s var(--spring);color:var(--accent)}
+.card2 .face svg{width:34px;height:34px}
+.card2.up,.card2.done{background:var(--accent-soft)}
+.card2.up .face,.card2.done .face{opacity:1;transform:none}
+.card2.done{opacity:.6}

@@ -48,6 +48,11 @@ const I = {
   music: P('<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
   hand: P('<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5a1.5 1.5 0 0 1 3 0v6M16 11V8a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7s-6-2-7.5-5L3 13a1.5 1.5 0 0 1 2.5-1.5L7 13"/>'),
   info: P('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>'),
+  grid: P('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>'),
+  brain: P('<path d="M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3 3 0 0 0 6.5 18 2.5 2.5 0 0 0 11.5 19V5.5A1.5 1.5 0 0 0 9 4.5z"/><path d="M15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2 3 3 0 0 1-2.5 5.3 2.5 2.5 0 0 1-5 1V5.5A1.5 1.5 0 0 1 15 4.5z"/>'),
+  target: P('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
+  palette: P('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.4-1.9-.5-1.2.3-2.6 1.6-2.6H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.2" r="1.2"/><circle cx="15" cy="7.8" r="1.2"/>'),
+  cards: P('<rect x="3.5" y="6" width="10" height="14" rx="2"/><path d="M9 4.5 17.6 3a2 2 0 0 1 2.3 1.6l2 11.4"/>'),
   update: P('<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 3.5v5h-5"/>'),
 };
 
@@ -139,13 +144,14 @@ $$('.tab').forEach(b => b.onclick = () => { tapHaptic(); goTab(b.dataset.tab); }
 
 function openSub(k) {
   stopActive();
+  if (k === 'brain' && subs.brain) subs.brain._game = null;
   let el = subs[k]; if (!el) { el = document.createElement('section'); el.className = 'sub'; $('#subs').appendChild(el); subs[k] = el; }
   SUBR[k](el); stagger(el); el.scrollTop = 0; sub = k;
   requestAnimationFrame(() => { el.classList.add('open'); enter(el); });
   tabbar.classList.add('away');
 }
 function closeSub(instant) {
-  if (!sub) return; stopActive(); const el = subs[sub]; sub = null;
+  if (!sub) return; stopActive(); if (brainCleanup) { brainCleanup(); brainCleanup = null; } const el = subs[sub]; sub = null;
   if (instant) { el.style.transition = 'none'; el.classList.remove('open'); void el.offsetWidth; el.style.transition = ''; }
   else el.classList.remove('open');
   tabbar.classList.remove('away');
@@ -489,6 +495,9 @@ function renderMore(v) {
       ['pmr', 'Мускулна релаксация', 'Стегни и отпусни · 5 мин', I.hand],
       ['cold', 'Студен душ', 'От 15 секунди до 2 минути', I.snow],
       ['bolt', 'Тест за задържане на дъха', 'Веднъж седмично', I.lungs],
+    ]],
+    ['Ум', [
+      ['brain', 'Памет и внимание', '5 кратки игри: Шулте, N назад и др.', I.brain],
     ]],
     ['Ум и сетива', [
       ['ground', 'Заземяване 5-4-3-2-1', 'При тревожност', I.ground],
@@ -1164,9 +1173,200 @@ document.addEventListener('click', e => {
 });
 onBgStop(() => stopActive());
 
+/* =================================================================== BRAIN: памет и внимание */
+const GAMES = [
+  ['schulte', 'Таблица на Шулте', 'Числата от 1 до 25 по ред', I.grid],
+  ['seq', 'Запомни реда', 'Повтори светлините, всяко ниво е по-дълго', I.brain],
+  ['nback', 'N назад', 'Натисни, когато мястото се повтаря', I.target],
+  ['stroop', 'Цвят или дума', 'Избери цвета, не думата', I.palette],
+  ['pairs', 'Двойки', 'Обърни картите и намери еднаквите', I.cards],
+];
+const best = (k, v, lower) => { const b = store.get('tp.best', {}); if (v != null && (b[k] == null || (lower ? v < b[k] : v > b[k]))) { b[k] = v; store.set('tp.best', b); return true; } return false; };
+const getBest = k => store.get('tp.best', {})[k];
+let brainCleanup = null;
+function renderBrain(el) {
+  if (brainCleanup) { brainCleanup(); brainCleanup = null; }
+  $('#toast').hidden = true;
+  const g = el._game;
+  if (g) return BRAIN_GAMES[g](el);
+  el.innerHTML = `<div class="view-in">${backBtn()}
+    <header class="head st"><span class="eyebrow">Ум</span><h1>Памет и внимание</h1>
+      <p class="lede">Кратки игри от 1 до 3 минути. Прави ги спокойно, с внимание, а не на бързо.</p>${infoLink('brain')}</header>
+    <div class="list st">${GAMES.map(([k, t, s, ic]) => { const b = getBest(k); return `<button class="rowbtn press" type="button" data-game="${k}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b><span>${s}${b != null ? ' · рекорд ' + fmtBest(k, b) : ''}</span></span>${I.chev.replace('<svg', '<svg class="chev"')}</button>`; }).join('')}</div></div>`;
+  $$('[data-game]', el).forEach(b => b.onclick = () => { el._game = b.dataset.game; renderBrain(el); stagger(el); enter(el); });
+}
+function fmtBest(k, v) { return k === 'schulte' ? (v / 10).toFixed(1) + ' с' : k === 'seq' ? 'ниво ' + v : k === 'nback' ? v + '%' : k === 'stroop' ? v + ' верни' : v + ' хода'; }
+const gameHead = (t, sub, key) => `<button class="back press" type="button" data-gback>${I.back}<span>Игри</span></button>
+  <header class="head st"><span class="eyebrow">Ум</span><h1>${t}</h1><p class="lede">${sub}</p>${infoLink(key)}</header>`;
+function bindGameBack(el) { $('[data-gback]', el).onclick = () => { el._game = null; renderBrain(el); stagger(el); enter(el); }; }
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shake = b => { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); };
+
+const BRAIN_GAMES = {
+  /* ---- Шулте ---- */
+  schulte(el) {
+    const n = 25, nums = shuffle(Array.from({ length: n }, (_, i) => i + 1));
+    let next = 1, t0 = 0, iv = 0;
+    el.innerHTML = `<div class="view-in">${gameHead('Таблица на Шулте', 'Гледай центъра на таблицата и намирай числата от 1 до 25 по ред, без да местиш много погледа.', 'schulte')}
+      <div class="gbar st"><span>Следващо: <b id="scNext">1</b></span><span class="num" id="scTime">0.0 с</span></div>
+      <div class="ggrid st" style="grid-template-columns:repeat(5,1fr)">${nums.map(x => `<button class="gcell press" type="button" data-n="${x}">${x}</button>`).join('')}</div>
+      <p class="small muted center st">${getBest('schulte') != null ? 'Рекорд: ' + fmtBest('schulte', getBest('schulte')) : 'Таймерът тръгва с първото докосване.'}</p></div>`;
+    bindGameBack(el);
+    $$('[data-n]', el).forEach(b => b.onclick = () => {
+      const x = +b.dataset.n;
+      if (x !== next) { shake(b); cueHaptic(); return; }
+      if (next === 1) { t0 = performance.now(); iv = setInterval(() => { $('#scTime', el).textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' с'; }, 100); }
+      b.classList.add('done'); tone(440 + next * 12, 0.15, 0.03); next++;
+      $('#scNext', el).textContent = next <= n ? next : '✓';
+      if (next > n) {
+        clearInterval(iv); const t = Math.round((performance.now() - t0) / 100), rec = best('schulte', t, true);
+        bell(528, 2); logSession(t / 10);
+        $('#scTime', el).textContent = (t / 10).toFixed(1) + ' с';
+        toast(rec ? `Нов рекорд: ${(t / 10).toFixed(1)} с` : `Време: ${(t / 10).toFixed(1)} с`, 'Пак', () => { renderBrain(el); stagger(el); }, 8000);
+      }
+    });
+    brainCleanup = () => clearInterval(iv);
+  },
+
+  /* ---- Запомни реда ---- */
+  seq(el) {
+    let seq = [], pos = 0, level = 0, busy = true, timers = [];
+    const TONES = [262, 294, 330, 349, 392, 440, 494, 523, 587];
+    el.innerHTML = `<div class="view-in">${gameHead('Запомни реда', 'Гледай кои квадратчета светват и ги натисни в същия ред.', 'seq')}
+      <div class="gbar st"><span>Ниво: <b id="sqLvl">0</b></span><span id="sqMsg">Гледай…</span></div>
+      <div class="ggrid sq st" style="grid-template-columns:repeat(3,1fr)">${Array.from({ length: 9 }, (_, i) => `<button class="gcell tile press" type="button" data-t="${i}" aria-label="Квадрат ${i + 1}"></button>`).join('')}</div>
+      <div class="center st"><button class="btn press" type="button" id="sqGo">Започни</button></div></div>`;
+    bindGameBack(el);
+    const tiles = $$('[data-t]', el);
+    const flash = (i, ms = 420) => { tiles[i].classList.add('lit'); tone(TONES[i], 0.3, 0.05); timers.push(setTimeout(() => tiles[i].classList.remove('lit'), ms)); };
+    const play = () => {
+      busy = true; pos = 0; $('#sqMsg', el).textContent = 'Гледай…';
+      seq.forEach((t, k) => timers.push(setTimeout(() => flash(t), 700 + k * 650)));
+      timers.push(setTimeout(() => { busy = false; $('#sqMsg', el).textContent = 'Твой ред'; }, 700 + seq.length * 650));
+    };
+    const nextLevel = () => { level++; $('#sqLvl', el).textContent = level; seq.push(Math.floor(Math.random() * 9)); play(); };
+    $('#sqGo', el).onclick = () => { $('#sqGo', el).hidden = true; seq = [Math.floor(Math.random() * 9), Math.floor(Math.random() * 9)]; level = 1; $('#sqLvl', el).textContent = 1; play(); };
+    tiles.forEach(b => b.onclick = () => {
+      if (busy) return; const i = +b.dataset.t; flash(i, 200);
+      if (i !== seq[pos]) {
+        busy = true; shake(b); cueHaptic(); const done = level - 1, rec = best('seq', done);
+        if (done > 0) logSession(done * 6);
+        $('#sqMsg', el).textContent = 'Грешка'; toast(rec ? `Нов рекорд: ниво ${done}` : `Стигна до ниво ${done}`, 'Пак', () => { renderBrain(el); stagger(el); }, 8000);
+        return;
+      }
+      pos++; if (pos === seq.length) { busy = true; $('#sqMsg', el).textContent = 'Браво'; timers.push(setTimeout(nextLevel, 700)); }
+    });
+    brainCleanup = () => timers.forEach(clearTimeout);
+  },
+
+  /* ---- N назад ---- */
+  nback(el) {
+    const N = store.get('tp.nb', 2), TRIALS = 20 + N, STEP = 2500;
+    let hist = [], k = 0, iv = 0, hits = 0, misses = 0, fa = 0, pressed = false, running = false;
+    el.innerHTML = `<div class="view-in">${gameHead('N назад', `Квадратче светва на различни места. Натисни „Съвпада“, когато е на същото място като преди ${N} ${N === 1 ? 'ход' : 'хода'}.`, 'nback')}
+      <div class="chips wrap st">${[1, 2, 3].map(x => `<button class="chip press" type="button" data-nb="${x}" aria-pressed="${x === N}">${x} назад</button>`).join('')}</div>
+      <div class="gbar st"><span>Ход <b id="nbK">0</b> от ${TRIALS}</span><span id="nbMsg">&nbsp;</span></div>
+      <div class="ggrid sq st" style="grid-template-columns:repeat(3,1fr)">${Array.from({ length: 9 }, (_, i) => `<div class="gcell tile" data-c="${i}"></div>`).join('')}</div>
+      <div class="center st"><button class="btn press" type="button" id="nbGo">Започни</button></div></div>`;
+    bindGameBack(el);
+    $$('[data-nb]', el).forEach(b => b.onclick = () => { if (running) return; store.set('tp.nb', +b.dataset.nb); renderBrain(el); stagger(el); });
+    const cells = $$('[data-c]', el);
+    const isMatch = i => i >= N && hist[i] === hist[i - N];
+    const step = () => {
+      if (k > 0) { const prev = k - 1; if (isMatch(prev) && !pressed) misses++; }
+      if (k >= TRIALS) return end();
+      pressed = false;
+      // около 30% съвпадения
+      let pos = Math.floor(Math.random() * 9);
+      if (k >= N && Math.random() < 0.3) pos = hist[k - N]; else if (k >= N && pos === hist[k - N]) pos = (pos + 1 + Math.floor(Math.random() * 8)) % 9;
+      hist.push(pos); cells.forEach(c => c.classList.remove('lit')); void cells[pos].offsetWidth; cells[pos].classList.add('lit');
+      setTimeout(() => cells[pos].classList.remove('lit'), 900);
+      $('#nbK', el).textContent = k + 1; k++;
+    };
+    const end = () => {
+      clearInterval(iv); running = false; const targets = hist.filter((_, i) => isMatch(i)).length;
+      const acc = Math.max(0, Math.round(100 * (hits - fa * 0.5) / Math.max(1, targets))), rec = best('nback' + N, acc);
+      if (N === 2) best('nback', acc);
+      logSession((TRIALS * STEP) / 1000);
+      $('#nbMsg', el).textContent = `${hits} от ${targets} · ${fa} излишни`;
+      $('#nbGo', el).textContent = 'Пак'; $('#nbGo', el).hidden = false; $('#nbGo', el).onclick = () => { renderBrain(el); stagger(el); };
+      $('#nbMatch', el) && ($('#nbMatch', el).hidden = true);
+      toast(`${rec ? 'Нов рекорд: ' : 'Точност: '}${acc}%`);
+    };
+    $('#nbGo', el).onclick = () => {
+      running = true; $('#nbGo', el).hidden = true;
+      el.querySelector('.view-in').insertAdjacentHTML('beforeend', '<div class="center"><button class="btn press" type="button" id="nbMatch" style="min-width:60%;padding:18px">Съвпада</button></div>');
+      $('#nbMatch', el).onclick = () => {
+        if (!running || pressed || k === 0) return; pressed = true; const cur = k - 1;
+        if (isMatch(cur)) { hits++; $('#nbMsg', el).textContent = 'Вярно'; tone(660, 0.2, 0.05); } else { fa++; $('#nbMsg', el).textContent = 'Не съвпада'; cueHaptic(); }
+      };
+      step(); iv = setInterval(step, STEP);
+    };
+    brainCleanup = () => clearInterval(iv);
+  },
+
+  /* ---- Цвят или дума (Струп) ---- */
+  stroop(el) {
+    const C = [['ЧЕРВЕНО', '#E0574F'], ['СИНЬО', '#4C8DF0'], ['ЗЕЛЕНО', '#3FAE6A'], ['ЖЪЛТО', '#E8B931']];
+    let ok = 0, bad = 0, cur = null, t0 = 0, iv = 0, times = [], shown = 0, running = false;
+    el.innerHTML = `<div class="view-in">${gameHead('Цвят или дума', 'Натисни бутона с <b>цвета</b>, с който е изписана думата, а не това, което пише. 45 секунди.', 'stroop')}
+      <div class="gbar st"><span>Верни: <b id="stOk">0</b> · грешни: <b id="stBad">0</b></span><span class="num" id="stT">0:45</span></div>
+      <div class="stroop st" id="stWord">Готов ли си?</div>
+      <div class="ggrid st" style="grid-template-columns:repeat(2,1fr)">${C.map(([n, c], i) => `<button class="gcell press" type="button" data-sc="${i}" style="font-size:.95rem;aspect-ratio:auto;padding:18px 10px"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${c};margin-right:8px"></i>${n.charAt(0) + n.slice(1).toLowerCase()}</button>`).join('')}</div>
+      <div class="center st"><button class="btn press" type="button" id="stGo">Започни</button></div></div>`;
+    bindGameBack(el);
+    const nextWord = () => {
+      const w = Math.floor(Math.random() * 4); let ink = Math.floor(Math.random() * 4); if (Math.random() < 0.75 && ink === w) ink = (ink + 1 + Math.floor(Math.random() * 3)) % 4;
+      cur = ink; shown = performance.now(); const el2 = $('#stWord', el); el2.textContent = C[w][0]; el2.style.color = C[ink][1];
+      el2.classList.remove('pop'); void el2.offsetWidth; el2.classList.add('pop');
+    };
+    $('#stGo', el).onclick = () => {
+      $('#stGo', el).hidden = true; running = true; t0 = performance.now(); nextWord();
+      iv = setInterval(() => {
+        const left = 45 - (performance.now() - t0) / 1000; $('#stT', el).textContent = fmt(left);
+        if (left <= 0) {
+          clearInterval(iv); running = false; const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0, rec = best('stroop', ok);
+          logSession(45); $('#stWord', el).style.color = ''; $('#stWord', el).textContent = `${ok} верни`;
+          toast(`${rec ? 'Нов рекорд! ' : ''}${ok} верни, средно ${(avg / 1000).toFixed(2)} с`, 'Пак', () => { renderBrain(el); stagger(el); }, 8000);
+        }
+      }, 200);
+    };
+    $$('[data-sc]', el).forEach(b => b.onclick = () => {
+      if (!running) return;
+      if (+b.dataset.sc === cur) { ok++; times.push(performance.now() - shown); tone(600, 0.12, 0.03); } else { bad++; shake(b); cueHaptic(); }
+      $('#stOk', el).textContent = ok; $('#stBad', el).textContent = bad; nextWord();
+    });
+    brainCleanup = () => clearInterval(iv);
+  },
+
+  /* ---- Двойки ---- */
+  pairs(el) {
+    const icons = [I.wave, I.moon, I.eyes, I.ground, I.snow, I.music, I.walk, I.heart];
+    const deck = shuffle([...icons.keys(), ...icons.keys()]);
+    let open = [], moves = 0, found = 0, lock = false;
+    el.innerHTML = `<div class="view-in">${gameHead('Двойки', 'Обръщай по две карти. Запомняй къде какво има и намери всички 8 двойки с възможно най-малко ходове.', 'pairs')}
+      <div class="gbar st"><span>Ходове: <b id="prM">0</b></span><span>Двойки: <b id="prF">0</b> от 8</span></div>
+      <div class="ggrid st" style="grid-template-columns:repeat(4,1fr)">${deck.map((x, i) => `<button class="gcell card2 press" type="button" data-pc="${i}"><span class="face">${icons[x]}</span></button>`).join('')}</div>
+      <p class="small muted center st">${getBest('pairs') != null ? 'Рекорд: ' + getBest('pairs') + ' хода' : '&nbsp;'}</p></div>`;
+    bindGameBack(el);
+    const t0 = performance.now();
+    $$('[data-pc]', el).forEach(b => b.onclick = () => {
+      if (lock || b.classList.contains('up') || b.classList.contains('done')) return;
+      b.classList.add('up'); tone(500, 0.1, 0.03); open.push(b);
+      if (open.length < 2) return;
+      moves++; $('#prM', el).textContent = moves;
+      const [a, c] = open; open = [];
+      if (deck[+a.dataset.pc] === deck[+c.dataset.pc]) {
+        a.classList.add('done'); c.classList.add('done'); found++; $('#prF', el).textContent = found; tone(700, 0.25, 0.05);
+        if (found === 8) { const rec = best('pairs', moves, true); bell(528, 2); logSession((performance.now() - t0) / 1000); toast(rec ? `Нов рекорд: ${moves} хода` : `${moves} хода`, 'Пак', () => { renderBrain(el); stagger(el); }, 8000); }
+      } else { lock = true; setTimeout(() => { a.classList.remove('up'); c.classList.remove('up'); lock = false; }, 800); }
+    });
+  },
+};
+
 /* ---------- registries & boot ---------- */
 const RENDER = { today: renderToday, breathe: renderBreathe, meditate: renderMeditate, eyes: renderEyes, more: renderMore };
-const SUBR = { stretch: renderStretch, ground: renderGround, journal: renderJournal, settings: renderSettings, pmr: renderPMR, sounds: renderSounds, sleep: renderSleep, program: renderProgram, bolt: renderBolt, cold: renderCold, focus: renderFocus, walk: renderWalk, routines: renderRoutines };
+const SUBR = { brain: renderBrain, stretch: renderStretch, ground: renderGround, journal: renderJournal, settings: renderSettings, pmr: renderPMR, sounds: renderSounds, sleep: renderSleep, program: renderProgram, bolt: renderBolt, cold: renderCold, focus: renderFocus, walk: renderWalk, routines: renderRoutines };
 
 goTab('today');
 appReady();
