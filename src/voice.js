@@ -30,13 +30,15 @@ export async function loadVoices() {
 }
 export async function checkTTS() {
   if (NATIVE) {
-    try { const r = await GoogleTts.getInfo(); tts.ok = !!r.bulgarian; tts.google = !!r.google; tts.voices = (r.voices || []).map(v => ({ name: v.name, voiceURI: v.name, network: v.network })); }
+    try { const r = await GoogleTts.getInfo(); tts.ok = !!r.bulgarian; tts.google = !!r.google; 
+      // „bg-BG-language“ е само псевдоним на гласа по подразбиране – скриваме го, за да няма еднакви варианти
+      tts.voices = (r.voices || []).filter(v => !/-language$/i.test(v.name)).map(v => ({ name: v.name, voiceURI: v.name, network: v.network }));
+      const seen = new Set(); tts.voices = tts.voices.filter(v => { const k = v.network + '|' + v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+    }
     catch { tts.ok = false; }
     return tts.ok;
   }
   try { const r = await TextToSpeech.isLanguageSupported({ lang: 'bg-BG' }); tts.ok = !!r.supported; } catch { tts.ok = false; }
-  return tts.ok;
-}
   return tts.ok;
 }
 /** Българските гласове на телефона (напр. офлайн и онлайн вариант на Google). */
@@ -50,9 +52,11 @@ export async function loadPhoneVoices() {
 }
 export function phoneVoiceLabel(v, i) {
   const n = (v.name || v.voiceURI || '').toLowerCase();
-  if (n.includes('network')) return ['Онлайн глас', 'По-естествен, нужен е интернет'];
-  if (n.includes('local')) return ['Офлайн глас', 'Работи и без интернет'];
-  return [`Глас ${i + 1}`, v.name || ''];
+  const net = v.network === true || n.includes('network');
+  const kind = net ? 'Онлайн глас' : (v.network === false || n.includes('local')) ? 'Офлайн глас' : `Глас ${i + 1}`;
+  const same = tts.voices.filter(x => (x.network === true || (x.name || '').toLowerCase().includes('network')) === net);
+  const nth = same.length > 1 ? ' ' + 'АБВГДЕЖЗ'[same.indexOf(v)] : '';
+  return [kind + nth, net ? 'Най-естествен, нужен е интернет' : 'Работи и без интернет'];
 }
 function phoneVoiceIndex() {
   if (!S.ttsVoice) return undefined;
