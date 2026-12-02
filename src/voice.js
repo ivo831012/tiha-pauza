@@ -7,7 +7,7 @@ import { phraseKey } from './phrases.js';
 
 export const PHONE = { id: 'phone', name: 'Гласът на телефона', desc: 'Синтез на реч от Android' };
 export const voices = { list: [PHONE], packs: {} };
-export const tts = { ok: null };
+export const tts = { ok: null, voices: [] };
 
 export async function loadVoices() {
   try {
@@ -19,12 +19,31 @@ export async function loadVoices() {
       }
     }
   } catch {}
-  if (S.voiceId !== 'phone' && !voices.packs[S.voiceId]) S.voiceId = voices.list.length > 1 ? voices.list[1].id : 'phone';
+  if (S.voiceId !== 'phone' && !voices.packs[S.voiceId]) S.voiceId = 'phone';
   return voices.list;
 }
 export async function checkTTS() {
   try { const r = await TextToSpeech.isLanguageSupported({ lang: 'bg-BG' }); tts.ok = !!r.supported; } catch { tts.ok = false; }
   return tts.ok;
+}
+/** Българските гласове на телефона (напр. офлайн и онлайн вариант на Google). */
+export async function loadPhoneVoices() {
+  try {
+    const { voices: all } = await TextToSpeech.getSupportedVoices();
+    tts.voices = all.map((v, idx) => ({ ...v, idx })).filter(v => /^bg/i.test(v.lang || ''));
+  } catch { tts.voices = []; }
+  return tts.voices;
+}
+export function phoneVoiceLabel(v, i) {
+  const n = (v.name || v.voiceURI || '').toLowerCase();
+  if (n.includes('network')) return ['Онлайн глас', 'По-естествен, нужен е интернет'];
+  if (n.includes('local')) return ['Офлайн глас', 'Работи и без интернет'];
+  return [`Глас ${i + 1}`, v.name || ''];
+}
+function phoneVoiceIndex() {
+  if (!S.ttsVoice) return undefined;
+  const v = tts.voices.find(x => (x.voiceURI || x.name) === S.ttsVoice);
+  return v ? v.idx : undefined;
 }
 export function installTTS() { TextToSpeech.openInstall().catch(() => {}); }
 
@@ -43,7 +62,8 @@ function playFile(src, my, vol = 1) {
 }
 function speakTTS(text, my, vol = 1) {
   if (my !== token) return Promise.resolve();
-  return TextToSpeech.speak({ text, lang: 'bg-BG', rate: 0.88, pitch: 1.0, volume: vol, queueStrategy: 0 }).catch(() => {});
+  const voice = phoneVoiceIndex();
+  return TextToSpeech.speak({ text, lang: 'bg-BG', rate: S.voiceRate || 1.0, pitch: 1.0, volume: vol, queueStrategy: 0, ...(voice != null ? { voice } : {}) }).catch(() => {});
 }
 
 /** Казва едно или няколко изречения едно след друго. Ново извикване прекъсва старото. */

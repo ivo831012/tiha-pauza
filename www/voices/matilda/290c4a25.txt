@@ -1,2 +1,0 @@
-Остави дишането да е естествено. Само го наблюдавай.
-{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

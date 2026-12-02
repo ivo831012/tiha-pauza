@@ -4,7 +4,7 @@ import {
   awake, syncReminders, onReminderTap, onBack, minimize, onResume, exitApp, notifyAt, cancelNotify, ROUTINE_KINDS, bgStart, bgStop, onBgStop,
   upd, onUpd, appReady, checkUpdate, applyUpdate, openApkDownload, openReleases,
 } from './native.js';
-import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE } from './voice.js';
+import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE, loadPhoneVoices, phoneVoiceLabel } from './voice.js';
 import { ANIMS, createBreathCanvas, demoState } from './anim.js';
 import { SOUNDS, amb, playAmbient, stopAmbient, setAmbientVolume, ambientTimer, keepAlive } from './ambient.js';
 import { INFO } from './info.js';
@@ -664,13 +664,27 @@ function renderSettings(el) {
   $$('[data-cv]', el).forEach(cv => { const id = cv.dataset.cv, c = createBreathCanvas(cv, demoState, () => id); miniCanvases.push(c); recolorFns.add(c.recolor); });
   $$('[data-anim]', el).forEach(b => b.onclick = () => { S.anim = b.dataset.anim; saveS(); $$('[data-anim]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   const drawVoices = () => {
-    $('#vList', el).innerHTML = voices.list.map(vo => `<div class="opt" role="radio" aria-checked="${S.voiceId === vo.id}" aria-pressed="${S.voiceId === vo.id}" data-vid="${vo.id}" tabindex="0"><span class="mark"></span><span class="tx"><b>${esc(vo.name)}</b><span>${esc(vo.desc || '')}</span></span><button class="btn soft sm press" type="button" data-hear="${vo.id}">${I.voice}Чуй</button></div>`).join('')
-      + (voices.list.length < 2 ? '<p class="small muted">Записаните гласове ще се появят тук с обновление.</p>' : '');
+    const packs = voices.list.filter(vo => vo.id !== 'phone');
+    const phone = tts.voices;
+    let html = '';
+    if (packs.length) html += packs.concat([PHONE]).map(vo => `<div class="opt" role="radio" aria-pressed="${S.voiceId === vo.id}" data-vid="${vo.id}" tabindex="0"><span class="mark"></span><span class="tx"><b>${esc(vo.name)}</b><span>${esc(vo.desc || '')}</span></span><button class="btn soft sm press" type="button" data-hear="${vo.id}">${I.voice}Чуй</button></div>`).join('');
+    if (S.voiceId === 'phone' || !packs.length) {
+      if (phone.length > 1) html += phone.map((v, i) => { const [n, d] = phoneVoiceLabel(v, i), key = v.voiceURI || v.name, on = S.ttsVoice ? S.ttsVoice === key : i === 0;
+        return `<div class="opt" role="radio" aria-pressed="${on}" data-pv="${esc(key)}" tabindex="0"><span class="mark"></span><span class="tx"><b>${n}</b><span>${esc(d)}</span></span><button class="btn soft sm press" type="button" data-hearpv="${esc(key)}">${I.voice}Чуй</button></div>`; }).join('');
+      else html += `<div class="opt" aria-pressed="true"><span class="mark"></span><span class="tx"><b>${PHONE.name}</b><span>Българският глас на Google в телефона</span></span><button class="btn soft sm press" type="button" data-hear="phone">${I.voice}Чуй</button></div>`;
+    }
+    html += `<div class="list"><div class="setrow" style="display:grid;gap:8px"><div class="tx" style="display:flex;justify-content:space-between"><b>Скорост на гласа</b><span class="num" id="vRateTx">${Math.round((S.voiceRate || 1) * 100)}%</span></div>
+      <input type="range" id="vRate" min="0.8" max="1.1" step="0.05" value="${S.voiceRate || 1}" style="width:100%;accent-color:var(--accent)"></div></div>`;
+    $('#vList', el).innerHTML = html;
     $$('[data-vid]', el).forEach(o => o.onclick = e => { if (e.target.closest('[data-hear]')) return; S.voiceId = o.dataset.vid; saveS(); drawVoices(); });
     $$('[data-hear]', el).forEach(b => b.onclick = () => say(SAY.test, { force: true, voiceId: b.dataset.hear }));
+    $$('[data-pv]', el).forEach(o => o.onclick = e => { S.ttsVoice = o.dataset.pv; S.voiceId = 'phone'; saveS(); if (e.target.closest('[data-hearpv]')) say(SAY.test, { force: true, voiceId: 'phone' }); drawVoices(); });
+    const r = $('#vRate', el);
+    r.oninput = () => { S.voiceRate = +r.value; $('#vRateTx', el).textContent = Math.round(S.voiceRate * 100) + '%'; };
+    r.onchange = () => { saveS(); say(SAY.test, { force: true }); };
     $('#ttsRow', el).hidden = !(S.voiceId === 'phone' && tts.ok === false && isNative);
   };
-  drawVoices(); checkTTS().then(drawVoices);
+  drawVoices(); checkTTS().then(drawVoices); loadPhoneVoices().then(drawVoices);
   $('#vInst', el).onclick = installTTS;
   $$('[data-set]', el).forEach(i => i.onchange = async () => {
     const k = i.dataset.set; S[k] = i.checked; saveS();
@@ -1155,6 +1169,7 @@ const SUBR = { stretch: renderStretch, ground: renderGround, journal: renderJour
 goTab('today');
 appReady();
 loadVoices().then(() => saveS());
+loadPhoneVoices();
 checkTTS();
 syncReminders();
 onReminderTap(openFromReminder);

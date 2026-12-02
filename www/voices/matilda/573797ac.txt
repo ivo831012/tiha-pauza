@@ -1,2 +1,0 @@
-Бедрата и таза. Остави ги да натежат.
-{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

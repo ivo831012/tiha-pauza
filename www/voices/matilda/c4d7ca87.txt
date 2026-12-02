@@ -1,2 +1,0 @@
-Браво. Остани така за момент и забележи как се чувстваш.
-{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

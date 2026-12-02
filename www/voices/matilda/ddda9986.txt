@@ -1,2 +1,0 @@
-Какво усещаш в устата сега? Или отпий глътка вода.
-{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}

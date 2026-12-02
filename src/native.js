@@ -15,7 +15,7 @@ const REPO = 'ivo831012/tiha-pauza';
 const REL = `https://github.com/${REPO}/releases`;
 
 /* ---------- settings ---------- */
-const DEF = { sound: true, voice: true, vib: true, tap: true, palette: 'auto', anim: 'flower', voiceId: 'phone', autoUpd: true, mood: true,
+const DEF = { sound: true, voice: true, vib: true, tap: true, palette: 'auto', anim: 'flower', voiceId: 'phone', autoUpd: true, mood: true, voiceRate: 1.0, ttsVoice: '',
   daily: false, dailyAt: '08:30', eyes: false, eyesFrom: 9, eyesTo: 18 };
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },

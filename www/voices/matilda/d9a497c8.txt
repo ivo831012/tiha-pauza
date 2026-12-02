@@ -1,2 +1,0 @@
-Лицето: челюстта, езика, очите, челото.
-{"speed":0.7,"stability":0.75,"model":"eleven_multilingual_v2"}
