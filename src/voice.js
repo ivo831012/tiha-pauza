@@ -10,6 +10,7 @@ import { S } from './native.js';
 const GoogleTts = registerPlugin('GoogleTts');
 const NATIVE = Capacitor.isNativePlatform();
 import { phraseKey } from './phrases.js';
+import { EN } from './en.js';
 
 export const PHONE = { id: 'phone', name: 'Гласът на телефона', desc: 'Синтез на реч от Android' };
 export const voices = { list: [PHONE], packs: {} };
@@ -32,8 +33,13 @@ export async function checkTTS() {
   if (NATIVE) {
     try { const r = await GoogleTts.getInfo(); tts.ok = !!r.bulgarian; tts.google = !!r.google; 
       // „bg-BG-language“ е само псевдоним на гласа по подразбиране – скриваме го, за да няма еднакви варианти
-      tts.voices = (r.voices || []).filter(v => !/-language$/i.test(v.name)).map(v => ({ name: v.name, voiceURI: v.name, network: v.network }));
-      const seen = new Set(); tts.voices = tts.voices.filter(v => { const k = v.network + '|' + v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+      const all = (r.voices || []).filter(v => !/-language$/i.test(v.name)).map(v => ({ name: v.name, voiceURI: v.name, network: v.network, lang: v.lang || 'bg', country: v.country || '' }));
+      const seen = new Set();
+      // български: онлайн и офлайн; английски: по един (офлайн) вариант на глас, за да работи и без интернет
+      const bg = all.filter(v => v.lang === 'bg').filter(v => { const k = v.network + '|' + v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+      const en = all.filter(v => v.lang === 'en').sort((a, b) => (a.network === b.network ? 0 : a.network ? 1 : -1)).filter(v => { const k = v.name.replace(/-(local|network)$/i, ''); if (seen.has(k)) return false; seen.add(k); return true; })
+        .sort((a, b) => (a.country + a.name).localeCompare(b.country + b.name));
+      tts.voices = [...bg, ...en];
     }
     catch { tts.ok = false; }
     return tts.ok;
@@ -50,11 +56,16 @@ export async function loadPhoneVoices() {
   } catch { tts.voices = []; }
   return tts.voices;
 }
+export function englishLabel(v) {
+  const same = tts.voices.filter(x => x.lang === 'en' && x.country === v.country), n = same.indexOf(v) + 1;
+  return [`${v.country === 'GB' ? 'Британски' : 'Американски'} английски ${n}`, v.network ? 'Онлайн глас' : 'Работи и без интернет'];
+}
+export function selectedIsEnglish() { const v = tts.voices.find(x => x.name === S.ttsVoice); return !!(v && v.lang === 'en'); }
 export function phoneVoiceLabel(v, i) {
   const n = (v.name || v.voiceURI || '').toLowerCase();
   const net = v.network === true || n.includes('network');
   const kind = net ? 'Онлайн глас' : (v.network === false || n.includes('local')) ? 'Офлайн глас' : `Глас ${i + 1}`;
-  const same = tts.voices.filter(x => (x.network === true || (x.name || '').toLowerCase().includes('network')) === net);
+  const same = tts.voices.filter(x => x.lang !== 'en' && (x.network === true || (x.name || '').toLowerCase().includes('network')) === net);
   const nth = same.length > 1 ? ' ' + 'АБВГДЕЖЗ'[same.indexOf(v)] : '';
   return [kind + nth, net ? 'Най-естествен, нужен е интернет' : 'Работи и без интернет'];
 }
@@ -79,9 +90,9 @@ function playFile(src, my, vol = 1) {
     audio.play().catch(() => res());
   });
 }
-function speakTTS(text, my, vol = 1) {
+function speakTTS(text, my, vol = 1, lang = 'bg') {
   if (my !== token) return Promise.resolve();
-  if (NATIVE) return GoogleTts.speak({ text, rate: S.voiceRate || 1.0, volume: vol, voice: S.ttsVoice || '' }).catch(() => {});
+  if (NATIVE) return GoogleTts.speak({ text, lang, rate: S.voiceRate || 1.0, volume: vol, voice: S.ttsVoice || '' }).catch(() => {});
   const voice = phoneVoiceIndex();
   return TextToSpeech.speak({ text, lang: 'bg-BG', rate: S.voiceRate || 1.0, pitch: 1.0, volume: vol, queueStrategy: 0, ...(voice != null ? { voice } : {}) }).catch(() => {});
 }
@@ -93,8 +104,10 @@ export async function say(texts, opts = {}) {
   if (!list.length) return;
   hush(); const my = ++token;
   const vid = opts.voiceId || S.voiceId, pack = voices.packs[vid];
+  const english = vid === 'phone' && selectedIsEnglish();
   for (const t of list) {
     if (my !== token) return;
+    if (english) { const e = EN.get(t); if (e) await speakTTS(e, my, opts.volume ?? 1, 'en'); continue; }
     const k = phraseKey(t);
     if (pack && pack.has(k)) await playFile(`voices/${vid}/${k}.mp3`, my, opts.volume ?? 1);
     else await speakTTS(t, my, opts.volume ?? 1);

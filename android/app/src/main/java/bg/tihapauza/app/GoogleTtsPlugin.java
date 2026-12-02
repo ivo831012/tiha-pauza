@@ -80,11 +80,16 @@ public class GoogleTtsPlugin extends Plugin {
             if (ready && tts.getVoices() != null) {
                 for (Voice v : tts.getVoices()) {
                     Locale l = v.getLocale();
-                    if (l == null || !"bg".equals(l.getLanguage())) continue;
+                    if (l == null) continue;
+                    boolean isBg = "bg".equals(l.getLanguage());
+                    boolean isEn = "en".equals(l.getLanguage()) && ("US".equals(l.getCountry()) || "GB".equals(l.getCountry()));
+                    if (!isBg && !isEn) continue;
                     JSObject x = new JSObject();
                     x.put("name", v.getName());
                     x.put("network", v.isNetworkConnectionRequired());
                     x.put("quality", v.getQuality());
+                    x.put("lang", l.getLanguage());
+                    x.put("country", l.getCountry());
                     list.put(x);
                 }
             }
@@ -99,9 +104,10 @@ public class GoogleTtsPlugin extends Plugin {
         final float rate = call.getFloat("rate", 1.0f);
         final float volume = call.getFloat("volume", 1.0f);
         final String voiceName = call.getString("voice", "");
+        final String lang = call.getString("lang", "bg");
         whenReady(() -> {
             if (!ready) { call.reject("Синтезът на реч не е готов"); return; }
-            tts.setLanguage(BG);
+            tts.setLanguage("en".equals(lang) ? Locale.US : BG);
             if (voiceName != null && !voiceName.isEmpty() && tts.getVoices() != null) {
                 for (Voice v : tts.getVoices()) if (voiceName.equals(v.getName())) { tts.setVoice(v); break; }
             }

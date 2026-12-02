@@ -4,7 +4,7 @@ import {
   awake, syncReminders, onReminderTap, onBack, minimize, onResume, exitApp, notifyAt, cancelNotify, ROUTINE_KINDS, bgStart, bgStop, onBgStop,
   upd, onUpd, appReady, checkUpdate, applyUpdate, openApkDownload, openReleases,
 } from './native.js';
-import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE, loadPhoneVoices, phoneVoiceLabel } from './voice.js';
+import { say, hush, voices, loadVoices, tts, checkTTS, installTTS, PHONE, loadPhoneVoices, phoneVoiceLabel, englishLabel } from './voice.js';
 import { ANIMS, createBreathCanvas, demoState } from './anim.js';
 import { SOUNDS, amb, playAmbient, stopAmbient, setAmbientVolume, ambientTimer, keepAlive } from './ambient.js';
 import { INFO } from './info.js';
@@ -669,9 +669,12 @@ function renderSettings(el) {
     let html = '';
     if (packs.length) html += packs.concat([PHONE]).map(vo => `<div class="opt" role="radio" aria-pressed="${S.voiceId === vo.id}" data-vid="${vo.id}" tabindex="0"><span class="mark"></span><span class="tx"><b>${esc(vo.name)}</b><span>${esc(vo.desc || '')}</span></span><button class="btn soft sm press" type="button" data-hear="${vo.id}">${I.voice}Чуй</button></div>`).join('');
     if (S.voiceId === 'phone' || !packs.length) {
-      if (phone.length > 1) html += phone.map((v, i) => { const [n, d] = phoneVoiceLabel(v, i), key = v.voiceURI || v.name, on = S.ttsVoice ? S.ttsVoice === key : i === 0;
-        return `<div class="opt" role="radio" aria-pressed="${on}" data-pv="${esc(key)}" tabindex="0"><span class="mark"></span><span class="tx"><b>${n}</b><span>${esc(d)}</span></span><button class="btn soft sm press" type="button" data-hearpv="${esc(key)}">${I.voice}Чуй</button></div>`; }).join('');
+      const bgV = phone.filter(v => v.lang !== 'en'), enV = phone.filter(v => v.lang === 'en');
+      const row = (key, n, d) => { const on = S.ttsVoice ? S.ttsVoice === key : key === (bgV[0] && (bgV[0].voiceURI || bgV[0].name));
+        return `<div class="opt" role="radio" aria-pressed="${on}" data-pv="${esc(key)}" tabindex="0"><span class="mark"></span><span class="tx"><b>${n}</b><span>${esc(d)}</span></span><button class="btn soft sm press" type="button" data-hearpv="${esc(key)}">${I.voice}Чуй</button></div>`; };
+      if (bgV.length) html += `<span class="eyebrow">Български</span>` + bgV.map((v, i) => { const [n, d] = phoneVoiceLabel(v, i); return row(v.voiceURI || v.name, n, d); }).join('');
       else html += `<div class="opt" aria-pressed="true"><span class="mark"></span><span class="tx"><b>${PHONE.name}</b><span>Българският глас на Google в телефона</span></span><button class="btn soft sm press" type="button" data-hear="phone">${I.voice}Чуй</button></div>`;
+      if (enV.length) html += `<span class="eyebrow" style="margin-top:8px">English</span><p class="small muted">Гласът води на английски. Текстът на екрана остава на български.</p>` + enV.map(v => { const [n, d] = englishLabel(v); return row(v.name, n, d); }).join('');
     }
     html += `<div class="list"><div class="setrow" style="display:grid;gap:8px"><div class="tx" style="display:flex;justify-content:space-between"><b>Скорост на гласа</b><span class="num" id="vRateTx">${Math.round((S.voiceRate || 1) * 100)}%</span></div>
       <input type="range" id="vRate" min="0.8" max="1.1" step="0.05" value="${S.voiceRate || 1}" style="width:100%;accent-color:var(--accent)"></div></div>`;
