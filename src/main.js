@@ -638,7 +638,7 @@ function renderSettings(el) {
     <div class="sect st"><span class="eyebrow">Глас</span>
       <div class="list"><label class="setrow"><div class="tx"><b>Гласово водене</b><span>Глас при дишане, медитация, очи и разтягане</span></div><input class="switch" type="checkbox" data-set="voice" ${S.voice ? 'checked' : ''}></label></div>
       <div class="opts" id="vList"></div>
-      <div class="list" id="ttsRow" hidden><div class="setrow"><div class="tx"><b>Няма български глас на телефона</b><span class="warn">Изтегли „Български“ в Google Синтез на реч</span></div><button class="btn soft sm press" type="button" id="vInst">Отвори</button></div></div>
+      <div class="list"><div class="setrow"><div class="tx"><b id="ttsTitle">Изтегли гласове от Google</b><span id="ttsSub">Отваря изтеглянето на гласове. Избери „Български“.</span></div><button class="btn soft sm press" type="button" id="vInst">Отвори</button></div></div>
     </div>
     <div class="sect st"><span class="eyebrow">Звук и вибрация</span><div class="list">
       <label class="setrow"><div class="tx"><b>Камбанки и тонове</b><span>В началото, в края и при смяна на фазата</span></div><input class="switch" type="checkbox" data-set="sound" ${S.sound ? 'checked' : ''}></label>
@@ -682,7 +682,9 @@ function renderSettings(el) {
     const r = $('#vRate', el);
     r.oninput = () => { S.voiceRate = +r.value; $('#vRateTx', el).textContent = Math.round(S.voiceRate * 100) + '%'; };
     r.onchange = () => { saveS(); say(SAY.test, { force: true }); };
-    $('#ttsRow', el).hidden = !(S.voiceId === 'phone' && tts.ok === false && isNative);
+    const missing = tts.ok === false && isNative;
+    $('#ttsTitle', el).textContent = missing ? 'Няма български глас на телефона' : 'Изтегли гласове от Google';
+    $('#ttsSub', el).className = missing ? 'warn' : ''; $('#ttsSub', el).textContent = missing ? 'Натисни „Отвори“ и изтегли „Български“.' : 'Отваря изтеглянето на гласове. Избери „Български“.';
   };
   drawVoices(); checkTTS().then(drawVoices); loadPhoneVoices().then(drawVoices);
   $('#vInst', el).onclick = installTTS;
