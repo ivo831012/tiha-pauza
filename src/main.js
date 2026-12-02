@@ -638,7 +638,7 @@ function renderSettings(el) {
     <div class="sect st"><span class="eyebrow">Глас</span>
       <div class="list"><label class="setrow"><div class="tx"><b>Гласово водене</b><span>Глас при дишане, медитация, очи и разтягане</span></div><input class="switch" type="checkbox" data-set="voice" ${S.voice ? 'checked' : ''}></label></div>
       <div class="opts" id="vList"></div>
-      <div class="list"><div class="setrow"><div class="tx"><b id="ttsTitle">Изтегли гласове от Google</b><span id="ttsSub">Отваря изтеглянето на гласове. Избери „Български“.</span></div><button class="btn soft sm press" type="button" id="vInst">Отвори</button></div></div>
+
     </div>
     <div class="sect st"><span class="eyebrow">Звук и вибрация</span><div class="list">
       <label class="setrow"><div class="tx"><b>Камбанки и тонове</b><span>В началото, в края и при смяна на фазата</span></div><input class="switch" type="checkbox" data-set="sound" ${S.sound ? 'checked' : ''}></label>
@@ -682,13 +682,9 @@ function renderSettings(el) {
     const r = $('#vRate', el);
     r.oninput = () => { S.voiceRate = +r.value; $('#vRateTx', el).textContent = Math.round(S.voiceRate * 100) + '%'; };
     r.onchange = () => { saveS(); say(SAY.test, { force: true }); };
-    const missing = tts.ok === false && isNative, noGoogle = isNative && tts.google === false;
-    $('#ttsTitle', el).textContent = noGoogle ? 'Синтезът на Google не е намерен' : missing ? 'Няма български глас' : 'Изтегли гласове от Google';
-    $('#ttsSub', el).className = missing || noGoogle ? 'warn' : '';
-    $('#ttsSub', el).textContent = noGoogle ? 'Инсталирай „Speech Recognition and Synthesis from Google“ от Google Play.' : missing ? 'Натисни „Отвори“ и изтегли „Български“.' : (isNative && tts.google ? 'Гласът идва от Google. ' : '') + 'Отваря изтеглянето на гласове. Избери „Български“.';
+
   };
   drawVoices(); checkTTS().then(drawVoices); loadPhoneVoices().then(drawVoices);
-  $('#vInst', el).onclick = () => Promise.resolve(installTTS()).catch(() => toast('Телефонът не позволи да се отвори изтеглянето на гласове'));
   $$('[data-set]', el).forEach(i => i.onchange = async () => {
     const k = i.dataset.set; S[k] = i.checked; saveS();
     if (k === 'voice' && !S.voice) hush();
