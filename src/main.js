@@ -682,12 +682,13 @@ function renderSettings(el) {
     const r = $('#vRate', el);
     r.oninput = () => { S.voiceRate = +r.value; $('#vRateTx', el).textContent = Math.round(S.voiceRate * 100) + '%'; };
     r.onchange = () => { saveS(); say(SAY.test, { force: true }); };
-    const missing = tts.ok === false && isNative;
-    $('#ttsTitle', el).textContent = missing ? 'Няма български глас на телефона' : 'Изтегли гласове от Google';
-    $('#ttsSub', el).className = missing ? 'warn' : ''; $('#ttsSub', el).textContent = missing ? 'Натисни „Отвори“ и изтегли „Български“.' : 'Отваря изтеглянето на гласове. Избери „Български“.';
+    const missing = tts.ok === false && isNative, noGoogle = isNative && tts.google === false;
+    $('#ttsTitle', el).textContent = noGoogle ? 'Синтезът на Google не е намерен' : missing ? 'Няма български глас' : 'Изтегли гласове от Google';
+    $('#ttsSub', el).className = missing || noGoogle ? 'warn' : '';
+    $('#ttsSub', el).textContent = noGoogle ? 'Инсталирай „Speech Recognition and Synthesis from Google“ от Google Play.' : missing ? 'Натисни „Отвори“ и изтегли „Български“.' : (isNative && tts.google ? 'Гласът идва от Google. ' : '') + 'Отваря изтеглянето на гласове. Избери „Български“.';
   };
   drawVoices(); checkTTS().then(drawVoices); loadPhoneVoices().then(drawVoices);
-  $('#vInst', el).onclick = installTTS;
+  $('#vInst', el).onclick = () => Promise.resolve(installTTS()).catch(() => toast('Телефонът не позволи да се отвори изтеглянето на гласове'));
   $$('[data-set]', el).forEach(i => i.onchange = async () => {
     const k = i.dataset.set; S[k] = i.checked; saveS();
     if (k === 'voice' && !S.voice) hush();

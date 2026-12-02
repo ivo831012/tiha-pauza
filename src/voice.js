@@ -2,12 +2,18 @@
 // готовите аудио файлове; за изречение без запис – и при „Гласът на телефона“ – се ползва
 // синтезът на реч на Android.
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { registerPlugin, Capacitor } from '@capacitor/core';
 import { S } from './native.js';
+
+// На Android гласът идва директно от синтеза на Google (собствен модул), независимо от
+// синтеза по подразбиране в телефона. В браузър – стандартният синтез.
+const GoogleTts = registerPlugin('GoogleTts');
+const NATIVE = Capacitor.isNativePlatform();
 import { phraseKey } from './phrases.js';
 
 export const PHONE = { id: 'phone', name: 'Гласът на телефона', desc: 'Синтез на реч от Android' };
 export const voices = { list: [PHONE], packs: {} };
-export const tts = { ok: null, voices: [] };
+export const tts = { ok: null, voices: [], google: null };
 
 export async function loadVoices() {
   try {
@@ -23,11 +29,19 @@ export async function loadVoices() {
   return voices.list;
 }
 export async function checkTTS() {
+  if (NATIVE) {
+    try { const r = await GoogleTts.getInfo(); tts.ok = !!r.bulgarian; tts.google = !!r.google; tts.voices = (r.voices || []).map(v => ({ name: v.name, voiceURI: v.name, network: v.network })); }
+    catch { tts.ok = false; }
+    return tts.ok;
+  }
   try { const r = await TextToSpeech.isLanguageSupported({ lang: 'bg-BG' }); tts.ok = !!r.supported; } catch { tts.ok = false; }
+  return tts.ok;
+}
   return tts.ok;
 }
 /** Българските гласове на телефона (напр. офлайн и онлайн вариант на Google). */
 export async function loadPhoneVoices() {
+  if (NATIVE) { await checkTTS(); return tts.voices; }
   try {
     const { voices: all } = await TextToSpeech.getSupportedVoices();
     tts.voices = all.map((v, idx) => ({ ...v, idx })).filter(v => /^bg/i.test(v.lang || ''));
@@ -45,7 +59,8 @@ function phoneVoiceIndex() {
   const v = tts.voices.find(x => (x.voiceURI || x.name) === S.ttsVoice);
   return v ? v.idx : undefined;
 }
-export function installTTS() { TextToSpeech.openInstall().catch(() => {}); }
+export function installTTS() { return NATIVE ? GoogleTts.installVoices() : TextToSpeech.openInstall(); }
+export function openTtsSettings() { return NATIVE ? GoogleTts.openSettings() : Promise.reject(new Error('web')); }
 
 const audio = new Audio();
 audio.preload = 'auto';
@@ -62,6 +77,7 @@ function playFile(src, my, vol = 1) {
 }
 function speakTTS(text, my, vol = 1) {
   if (my !== token) return Promise.resolve();
+  if (NATIVE) return GoogleTts.speak({ text, rate: S.voiceRate || 1.0, volume: vol, voice: S.ttsVoice || '' }).catch(() => {});
   const voice = phoneVoiceIndex();
   return TextToSpeech.speak({ text, lang: 'bg-BG', rate: S.voiceRate || 1.0, pitch: 1.0, volume: vol, queueStrategy: 0, ...(voice != null ? { voice } : {}) }).catch(() => {});
 }
@@ -83,5 +99,5 @@ export async function say(texts, opts = {}) {
 export function hush() {
   token++;
   try { audio.pause(); } catch {}
-  TextToSpeech.stop().catch(() => {});
+  (NATIVE ? GoogleTts.stop() : TextToSpeech.stop()).catch(() => {});
 }
