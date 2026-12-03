@@ -26,13 +26,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (CrashLog.showIfAny(this)) return
         CrashLog.install(this)
+        CrashLog.step(this, "1 начало")
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
-        Store.init(this); Content.init(this); Haptic.init(this); Voice.init(this); Session.init(this)
+        Store.init(this); CrashLog.step(this, "2 данни")
+        Content.init(this); CrashLog.step(this, "3 съдържание")
+        Haptic.init(this); CrashLog.step(this, "4 вибрация")
+        Voice.init(this); CrashLog.step(this, "5 глас")
+        Session.init(this); CrashLog.step(this, "6 сесия")
         Migration.run(this) { }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        CrashLog.step(this, "7 интерфейс")
         setContent {
             TihaTheme {
                 App()
+                LaunchedEffect(Unit) { delay(4000); CrashLog.ok(this@MainActivity) }
                 LaunchedEffect(Unit) {
                     if (Prefs.autoUpd) {
                         delay(2500); Updater.check(this@MainActivity)
