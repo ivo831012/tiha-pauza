@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ fun ColumnScope.TodayScreen() {
                     val grow = remember { Animatable(0f) }
                     LaunchedEffect(Unit) { grow.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                        Box(Modifier.width(24.dp).height((4 + (mins[i] / max * 56).toFloat() * grow.value).dp).clip(RoundedCornerShape(8.dp)).background(if (mins[i] > 0) p.accent else p.line))
+                        Box(Modifier.width(24.dp).height((4 + (mins[i] / max * 56).toFloat() * grow.value.coerceAtLeast(0f)).dp).clip(RoundedCornerShape(8.dp)).background(if (mins[i] > 0) p.accent else p.line))
                         Spacer(Modifier.height(6.dp))
                         Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, BG), color = p.muted, fontFamily = Body, fontSize = 11.sp)
                     }
@@ -100,7 +101,7 @@ private fun QuickCard(q: Quick, i: Int, modifier: Modifier) {
     val p = LocalPal.current
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 55L); a.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
-    Card(modifier.heightIn(min = 132.dp).padding(top = ((1 - a.value) * 14).dp), onClick = q.go) {
+    Card(modifier.heightIn(min = 132.dp).graphicsLayer { translationY = (1 - a.value) * 14.dp.toPx(); alpha = a.value.coerceIn(0f, 1f) }, onClick = q.go) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(p.accentSoft), contentAlignment = Alignment.Center) { Icon(q.icon, null, tint = p.accent, modifier = Modifier.size(20.dp)) }
             Column { B(q.title); Text(q.sub, color = p.muted, fontFamily = Body, fontSize = 12.sp) }
