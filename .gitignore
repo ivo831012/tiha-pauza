@@ -11,3 +11,8 @@ android/local.properties
 android/app/src/main/assets/public/
 android/capacitor-cordova-android-plugins/
 .DS_Store
+native/app/build/
+native/build/
+native/.gradle/
+native/app/src/main/res/font/*.ttf
+native/local.properties
