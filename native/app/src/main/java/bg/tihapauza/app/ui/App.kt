@@ -59,6 +59,8 @@ import kotlinx.coroutines.delay
 /** Навигация, панели отдолу и съобщения за целия интерфейс. */
 object Nav {
     var tab by mutableStateOf(0)
+    /** избраната категория в „Практики“ */
+    var cat by mutableStateOf(0)
     var sub by mutableStateOf<String?>(null)
     var sheet by mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null)
     var toast by mutableStateOf<Pair<String, Long>?>(null)
@@ -72,7 +74,7 @@ object Nav {
 }
 
 private data class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String)
-private val TABS = listOf(Tab(Fg.home, "Начало"), Tab(Fg.headphones, "Медитации"), Tab(Fg.stats, "Напредък"), Tab(Fg.profile, "Профил"))
+private val TABS = listOf(Tab(Fg.home, "Начало"), Tab(Fg.practices, "Практики"), Tab(Fg.book, "Дневник"), Tab(Fg.profile, "Профил"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +101,7 @@ fun App() {
             else if (!targetState.startsWith("tab")) slideInHorizontally { it } togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
             else slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it }
         }, label = "screen") { k ->
-            Screen(scroll = k !in setOf("breathe", "meditate", "done")) {
+            if (k == "checkin") CheckinScreen() else Screen(scroll = k !in setOf("breathe", "meditate", "done")) {
                 when (k) {
                     "tab0" -> HomeScreen(); "tab1" -> HubScreen(); "tab2" -> ProgressScreen(); "tab3" -> SettingsScreen()
                     "breathe" -> BreatheScreen(); "meditate" -> MeditateScreen(); "eyes" -> EyesScreen(); "done" -> DoneScreen()
@@ -160,19 +162,20 @@ fun BackBtn(label: String = "Назад", onClick: () -> Unit = { Nav.back() }) 
     }
 }
 
-/** Долното меню от Figma: 72 висок, ъгли 36, бяло 90%. */
+/** Долното меню: тъмно хапче, активният раздел е в акцентния цвят. */
 @Composable
 private fun TabBar() {
-    val p = LocalPal.current; val sh = RoundedCornerShape(36.dp)
-    Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, bottom = 14.dp).widthIn(max = 480.dp).fillMaxWidth().height(72.dp)
-        .softShadow(sh, p).clip(sh).background(if (p.dark) p.surface2 else Color.White.copy(alpha = .9f)).padding(horizontal = 14.dp),
+    val p = LocalPal.current; val sh = RoundedCornerShape(34.dp)
+    Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, bottom = 14.dp).widthIn(max = 480.dp).fillMaxWidth().height(66.dp)
+        .softShadow(sh, p, elev = 18.dp, alpha = .12f).clip(sh).background(p.navBg).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         TABS.forEachIndexed { i, t ->
             val on = Nav.tab == i
-            Column(Modifier.clip(RoundedCornerShape(22.dp)).background(if (on) p.accent.copy(alpha = .16f) else Color.Transparent).press(RoundedCornerShape(22.dp)) { Nav.go(i) }
-                .padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(t.icon, t.label, tint = if (on) p.accent else p.muted, modifier = Modifier.size(24.dp))
-                Text(t.label, color = if (on) p.accent else p.muted, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = Body)
+            val col = if (on) p.accent else p.navFg
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).press(RoundedCornerShape(22.dp)) { Nav.go(i) }
+                .padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(t.icon, t.label, tint = col, modifier = Modifier.size(23.dp))
+                Text(t.label, color = col, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = Body, maxLines = 1)
             }
         }
     }

@@ -40,6 +40,7 @@ jobs:
           curl -fsSL -o native/app/src/main/res/font/nunito.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf"
           curl -fsSL -o native/app/src/main/res/font/comfortaa.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/comfortaa/Comfortaa%5Bwght%5D.ttf"
           curl -fsSL -o native/app/src/main/res/font/unbounded.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf"
+          curl -fsSL -o native/app/src/main/res/font/rubik.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/Rubik%5Bwght%5D.ttf"
           ls -la native/app/src/main/res/font
 
       - name: Ключ за подписване

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,61 +38,105 @@ import bg.tihapauza.app.data.Store
 import java.time.LocalDate
 import java.time.LocalTime
 
+
 fun weekMinutes(): Int = (0..6).sumOf { Store.minutesOn(LocalDate.now().minusDays(it.toLong())) }.toInt()
 
-/** 01 · Начало – по дизайна във Figma. */
+/** Начало: как си, препоръка за сега и четири входа към практиките. */
 @Composable
 fun ColumnScope.HomeScreen() {
     val p = LocalPal.current
     Stats.version
     val h = LocalTime.now().hour
     val hello = when { h < 5 -> "Лека нощ"; h < 11 -> "Добро утро"; h < 18 -> "Добър ден"; else -> "Добър вечер" }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (Prefs.name.isNotBlank()) "$hello, ${Prefs.name}" else hello, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-            H1("Отдели си\nминута тишина")
+    val s = Store.streak()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (Prefs.name.isNotBlank()) "Здравей, ${Prefs.name}!" else "Здравей!", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, maxLines = 1)
+            Text(if (s > 0) "$hello · $s ${if (s == 1) "ден" else "дни"} подред" else hello, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
         }
-        RoundIcon(Fg.moon, desc = "Нощен режим", size = 48.dp, tint = p.warm) {
+        RoundIcon(Fg.moon, desc = if (p.dark) "Светла тема" else "Тъмна тема", size = 46.dp) {
             if (p.dark) { Prefs.lastDark = Prefs.palette; Prefs.palette = Prefs.lastLight } else { Prefs.lastLight = Prefs.palette; Prefs.palette = Prefs.lastDark }
         }
+        Avatar(46.dp) { Nav.go(3) }
     }
-    // поредица
-    Row(Modifier.clip(RoundedCornerShape(18.dp)).background(p.warm.copy(alpha = .12f)).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Fg.flame, null, tint = p.warm, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-        val s = Store.streak()
-        Text("$s ${if (s == 1) "ден" else "дни"} подред · ${weekMinutes()} мин тази седмица", color = p.warm, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-    }
-    val (b, label) = idleBreath()
-    HomeSphere(label, b, Modifier.fillMaxWidth().height(236.dp))
-    Btn("Започни пауза", Modifier.fillMaxWidth(), icon = Fg.play) { BreathUi.autoStart = true; Nav.open("breathe") }
-    SectionHead("Бърз избор", "Виж всички") { Nav.go(1) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ExerciseCard(Modifier.weight(1f), 0, Fg.wind, p.accent, "Дишане 4-7-8", "Успокоява за сън", "5 мин") {
-            Prefs.breathPat = "478"; Prefs.breathDur = "5"; Nav.open("breathe")
+
+    // как си днес
+    val today = Mood.today()
+    Row(Modifier.fillMaxWidth().softShadow(RoundedCornerShape(24.dp), p).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Как си днес?", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(if (today != null) Mood.name(today) else "Докосни лице", color = p.muted, fontFamily = Body, fontSize = 12.sp)
         }
-        ExerciseCard(Modifier.weight(1f), 1, Fg.headphones, p.warm, "Медитация с глас", "Спокоен женски глас", "10 мин") {
-            Prefs.medType = "body"; Prefs.medDur = "10"; Nav.open("meditate")
+        FaceRow(today, 32.dp, 5.dp) { m -> CheckinUi.mood = m; Nav.open("checkin") }
+    }
+
+    // препоръка за сега
+    val rec = recommend()
+    Appear(0) {
+        Row(Modifier.fillMaxWidth().press(RoundedCornerShape(26.dp)) { rec.start() }.background(p.navBg).padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(rec.title, color = if (p.dark) p.ink else Color.White, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp)
+                Text(rec.why, color = (if (p.dark) p.ink else Color.White).copy(alpha = .65f), fontFamily = Body, fontSize = 12.sp)
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rec.tags.forEach { t ->
+                        Text(t, color = if (p.dark) p.ink else Color.White, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 11.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background((if (p.dark) p.ink else Color.White).copy(alpha = .14f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                }
+            }
+            Box(Modifier.size(50.dp).clip(CircleShape).background(p.tiles[1]), contentAlignment = Alignment.Center) {
+                Icon(Fg.play, "Започни", tint = p.tileInk, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+
+    // четирите входа
+    val tiles = listOf(
+        Triple("Дишане", "${bg.tihapauza.app.data.Content.patterns.size} техники", "lungs"),
+        Triple("Медитация", "${bg.tihapauza.app.data.Content.meditations.size} водени", "sit"),
+        Triple("Сън", "Заспи по-леко", "moon"),
+        Triple("Очи и тяло", "Почивка от екрана", "eye"))
+    tiles.chunked(2).forEachIndexed { r, row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEachIndexed { c, (t, sub, il) ->
+                val i = r * 2 + c
+                Appear(i + 1, Modifier.weight(1f)) { Tile(t, sub, p.tiles[i], il, Modifier.fillMaxWidth()) { Nav.cat = i; Nav.go(1) } }
+            }
         }
     }
 }
 
-/** Карта/Упражнение: 190 висока, ъгли 26, значка 44 с ъгли 14. */
+/** Кръгче с първата буква на името. */
 @Composable
-fun ExerciseCard(modifier: Modifier, i: Int, icon: ImageVector, tint: Color, title: String, sub: String, dur: String, height: Int = 190, onClick: () -> Unit) {
+fun Avatar(size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val p = LocalPal.current
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 60L); a.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
-    Card(modifier.height(height.dp).graphicsLayer { translationY = (1 - a.value) * 16.dp.toPx(); alpha = a.value.coerceIn(0f, 1f) }, onClick = onClick) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp)
-            Text(sub, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 18.sp)
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(p.surface2).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                Text(dur, color = p.ink, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-            }
+    Box(Modifier.size(size).press(CircleShape, onClick = onClick).background(p.tiles[1]), contentAlignment = Alignment.Center) {
+        Text(Prefs.name.trim().take(1).uppercase().ifEmpty { "Т" }, color = p.tileInk, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+    }
+}
+
+/** Голяма цветна плочка с илюстрация и стрелка. */
+@Composable
+fun Tile(title: String, sub: String, color: Color, illus: String, modifier: Modifier = Modifier, height: Int = 140, onClick: () -> Unit) {
+    val p = LocalPal.current; val sh = RoundedCornerShape(26.dp)
+    Box(modifier.height(height.dp).press(sh, onClick = onClick).background(color)) {
+        Illus(illus, color, Modifier.size(92.dp).align(Alignment.BottomEnd).offset(10.dp, 10.dp))
+        Column(Modifier.padding(start = 16.dp, top = 15.dp, end = 12.dp)) {
+            Text(title, color = p.tileInk, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 20.sp)
+            Text(sub, color = p.tileInk.copy(alpha = .7f), fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        }
+        Box(Modifier.padding(14.dp).size(32.dp).align(Alignment.BottomStart).clip(CircleShape).background(p.tileInk), contentAlignment = Alignment.Center) {
+            Icon(Fg.arrow, null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
     }
+}
+
+/** Плавна поява отдолу с малко закъснение (i × 60 мс). */
+@Composable
+fun Appear(i: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 60L); a.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) }
+    Box(modifier.graphicsLayer { translationY = (1 - a.value) * 18.dp.toPx(); alpha = a.value.coerceIn(0f, 1f) }) { content() }
 }

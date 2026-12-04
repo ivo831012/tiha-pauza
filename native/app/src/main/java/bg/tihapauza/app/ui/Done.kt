@@ -47,12 +47,11 @@ object DoneUi {
     var minutes by mutableStateOf(0)
     var title = ""
     var extra by mutableStateOf("")
-    var mood by mutableStateOf<String?>(null)
+    var mood by mutableStateOf<Int?>(null)
     var from: String? = null
     fun set(sec: Double, t: String) { minutes = maxOf(1, (sec / 60).roundToInt()); title = t; mood = null; from = Nav.sub }
 }
 
-private val MOODS4 = listOf("Спокойно", "Леко", "Сънливо", "Бодро")
 
 private fun minutesWord(n: Int) = if (n == 1) "1 минута" else "$n минути"
 
@@ -87,14 +86,10 @@ fun ColumnScope.DoneScreen() {
         StatTile(Modifier.weight(1f), "${weekMinutes()} мин", "тази седмица", p.mint)
     }
     Text("Как се чувстваш сега?", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MOODS4.forEach { m ->
-            MoodChip(m, DoneUi.mood == m, Modifier.weight(1f)) {
-                DoneUi.mood = m
-                val l = Store.arr("tp.moodafter"); l.put(JSONObject().put("t", System.currentTimeMillis()).put("m", m).put("w", DoneUi.title)); Store.putArr("tp.moodafter", l)
-            }
-        }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        FaceRow(DoneUi.mood, 46.dp, 14.dp) { m -> if (DoneUi.mood == null) Mood.log(m, where = "after", what = DoneUi.title) else Mood.relog(m); DoneUi.mood = m }
     }
+    DoneUi.mood?.let { Text(Mood.name(it), color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterHorizontally)) }
     Spacer(Modifier.height(4.dp))
     Btn("Към началото", Modifier.fillMaxWidth(), icon = Fg.home) { Nav.go(0) }
     Text("Още една пауза", color = p.accent, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
