@@ -54,7 +54,7 @@ fun ColumnScope.SettingsScreen() {
             row.forEach { pal ->
                 val sel = Prefs.palette == pal.id
                 val sh = RoundedCornerShape(18.dp)
-                Column(Modifier.weight(1f).press(sh) { Prefs.palette = pal.id }.background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.accent else p.line, sh)) {
+                Column(Modifier.weight(1f).press(sh) { Prefs.palette = pal.id; if (pal.dark) Prefs.lastDark = pal.id else Prefs.lastLight = pal.id }.background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.accent else p.line, sh)) {
                     val top = if (pal.id == "auto") listOf(HONEY.bg, PEACH.bg) else listOf(pal.bg, pal.surface)
                     Row(Modifier.fillMaxWidth().height(60.dp).background(Brush.linearGradient(top)).padding(10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (if (pal.id == "auto") listOf(HONEY.accent, PEACH.accent, PEACH.accent2) else listOf(pal.accent, pal.accent2, pal.warm)).forEach { c ->

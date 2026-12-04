@@ -51,7 +51,7 @@ fun ColumnScope.HomeScreen() {
             H1("Отдели си\nминута тишина")
         }
         RoundIcon(Fg.moon, desc = "Нощен режим", size = 48.dp, tint = p.warm) {
-            Prefs.palette = if (p.dark) "mist" else "honey"
+            if (p.dark) { Prefs.lastDark = Prefs.palette; Prefs.palette = Prefs.lastLight } else { Prefs.lastLight = Prefs.palette; Prefs.palette = Prefs.lastDark }
         }
     }
     // поредица

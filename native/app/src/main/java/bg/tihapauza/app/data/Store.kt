@@ -57,6 +57,9 @@ object Stats { var version by mutableStateOf(0); fun bump() { version++ } }
 /** Настройки с автоматично записване. */
 object Prefs {
     var palette by Persist("p.palette2", "mist")
+    /** Последно избраните светла и тъмна палитра – за бутона с луната. */
+    var lastLight by Persist("p.lastLight", "mist")
+    var lastDark by Persist("p.lastDark", "honey")
     var name by Persist("p.name", "Иво")
     var favs by Persist("p.favs", "")
     var anim by Persist("p.anim2", "sphere")
