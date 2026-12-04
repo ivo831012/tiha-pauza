@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     if (Prefs.autoUpd) {
                         delay(2500); Updater.check(this@MainActivity)
-                        if (Updater.state.value is Updater.St.Available) Nav.say("Има нова версия: Още → Настройки → Обнови")
+                        if (Updater.state.value is Updater.St.Available) Nav.say("Има нова версия. Обнови я от Профил")
                     }
                 }
             }

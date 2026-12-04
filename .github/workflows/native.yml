@@ -80,3 +80,16 @@ jobs:
           files: |
             tiha-pauza.apk
             version.json
+
+      - name: Снимки на екраните
+        continue-on-error: true
+        run: gradle -p native testDebugUnitTest --no-daemon --tests "bg.tihapauza.app.ScreensTest"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            native/app/build/shots
+            native/app/build/reports/tests
+          if-no-files-found: ignore
