@@ -28,7 +28,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 
-val ANIMS = listOf("flower" to ("Цвете" to "Венчелистчета, които се разтварят"), "shape" to ("Форма" to "Светлина обикаля фигура"),
+val ANIMS = listOf("sphere" to ("Сфера" to "Дишаща сфера с прогрес"), "flower" to ("Цвете" to "Венчелистчета, които се разтварят"), "shape" to ("Форма" to "Светлина обикаля фигура"),
     "wave" to ("Вълна" to "Мека вълна се надига и спада"), "blob" to ("Жива капка" to "Течна форма, която се издува"))
 
 fun ease(x: Double) = if (x < .5) 2 * x * x else 1 - (-2 * x + 2).pow(2) / 2
@@ -64,10 +64,11 @@ fun BreathCanvas(kind: String, state: BreathState?, modifier: Modifier = Modifie
     LaunchedEffect(Unit) { while (true) withFrameNanos { now = it } }
     Canvas(modifier) {
         val t = now / 1e9
-        val (b, i, f) = if (demo || state == null) demoFn(now) else { val (bv, fv) = state.value(now); Triple(bv, state.i, fv) }
+        val (b, i, f) = if (demo || state == null) demoFn(now) else { val (bv, fv) = state.value(Session.clock()); Triple(bv, state.i, fv) }
         val running = demo || state?.running == true
         val phases = state?.phases ?: listOf(Phase("in", 4.0), Phase("hold", 4.0), Phase("out", 4.0), Phase("hold", 4.0))
         when (kind) {
+            "sphere" -> sphereMini(p, b)
             "shape" -> shape(p, b, i, f, phases.size, running)
             "wave" -> wave(p, b, t)
             "blob" -> blob(p, b, t)
@@ -146,4 +147,11 @@ private fun DrawScope.blob(p: Pal, b: Double, t: Double) {
     }
     drawPath(ring(R * 1.25f, 1.0), p.accent.copy(alpha = .12f))
     drawPath(ring(R, 0.0), Brush.radialGradient(listOf(p.accent2, p.accent), Offset(c.x - R * .3f, c.y - R * .35f), max(R * 1.1f, 1f)))
+}
+
+private fun DrawScope.sphereMini(p: Pal, b: Double) {
+    val c = center; val r = size.minDimension * .32f * (.84f + .16f * b.toFloat())
+    drawCircle(p.ink.copy(alpha = .08f), size.minDimension * .44f, c, style = Stroke(2f))
+    drawCircle(Brush.radialGradient(listOf(p.orbMid.copy(alpha = .3f), Color.Transparent), c, r * 1.7f), r * 1.7f, c)
+    drawCircle(Brush.radialGradient(0f to p.orbHi, .55f to p.orbMid, 1f to p.orbLo, center = Offset(c.x - r * .18f, c.y - r * .25f), radius = r * 1.15f), r, c)
 }

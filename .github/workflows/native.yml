@@ -31,11 +31,12 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Шрифтове (Manrope, Unbounded)
+      - name: Шрифтове (Manrope, Lora)
         run: |
           mkdir -p native/app/src/main/res/font
           curl -fsSL -o native/app/src/main/res/font/manrope.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
-          curl -fsSL -o native/app/src/main/res/font/unbounded.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf"
+          curl -fsSL -o native/app/src/main/res/font/lora.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora%5Bwght%5D.ttf"
+          curl -fsSL -o native/app/src/main/res/font/lora_italic.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora-Italic%5Bwght%5D.ttf"
           ls -la native/app/src/main/res/font
 
       - name: Ключ за подписване

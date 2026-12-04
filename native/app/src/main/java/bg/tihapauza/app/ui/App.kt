@@ -3,9 +3,6 @@ package bg.tihapauza.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,16 +12,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +27,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -52,9 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bg.tihapauza.app.data.Content
@@ -68,83 +64,112 @@ object Nav {
     var toast by mutableStateOf<Pair<String, Long>?>(null)
     fun go(t: Int) { if (Session.active != null) Session.stop(); sub = null; tab = t }
     fun open(s: String) { Session.stop(); sub = s }
+    /** Отваря екран, без да спира практиката (напр. „Готово“ след края). */
+    fun show(s: String) { sub = s }
     fun back() { Session.stop(); sub = null }
     fun say(msg: String) { toast = msg to System.nanoTime() }
     fun info(key: String) { val x = Content.info[key] ?: return; sheet = { InfoSheet(x) } }
 }
 
-private val TABS = listOf(Ic.today to "Днес", Ic.breathe to "Дишане", Ic.meditate to "Медитация", Ic.eyes to "Очи", Ic.more to "Още")
+private data class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String)
+private val TABS = listOf(Tab(Fg.home, "Начало"), Tab(Fg.headphones, "Медитации"), Tab(Fg.stats, "Напредък"), Tab(Fg.profile, "Профил"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App() {
     val p = LocalPal.current
     val view = LocalView.current
-    view.keepScreenOn = Session.active != null
+    view.keepScreenOn = Session.active != null && !Session.paused
     BackHandler(enabled = Nav.sub != null || Nav.tab != 0 || Session.active != null) {
-        when { Session.active != null -> Session.stop(); Nav.sub != null -> Nav.back(); else -> Nav.go(0) }
+        when { Nav.sub != null -> Nav.back(); Session.active != null -> Session.stop(); else -> Nav.go(0) }
     }
-    Box(Modifier.fillMaxSize().background(p.bg)) {
-        // меко сияние в горната част
-        Box(Modifier.size(420.dp).offset((-120).dp, (-260).dp).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(p.accent.copy(alpha = .18f), p.accent.copy(alpha = 0f)))))
-        AnimatedContent(Nav.sub ?: "tab${Nav.tab}", transitionSpec = {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to p.bgTop, .55f to p.bgMid, 1f to p.bgBottom))) {
+        val key = Nav.sub ?: "tab${Nav.tab}"
+        // меки размити сияния, както във Figma; местят се плавно според екрана
+        val (a, b) = when (key) {
+            "breathe" -> (46 to 220) to (160 to 420)
+            "meditate" -> (-40 to 80) to (200 to 520)
+            "done" -> (60 to 80) to (-60 to 520)
+            else -> (180 to -60) to (-120 to 300)
+        }
+        Glow(p.glowA, a.first.dp, a.second.dp, 300.dp)
+        Glow(p.glowB, b.first.dp, b.second.dp, 280.dp)
+        AnimatedContent(key, transitionSpec = {
             if (targetState.startsWith("tab") && initialState.startsWith("tab")) (fadeIn(tween(260)) + slideInVertically { it / 18 }) togetherWith fadeOut(tween(160))
             else if (!targetState.startsWith("tab")) slideInHorizontally { it } togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
             else slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it }
-        }, label = "screen") { key ->
+        }, label = "screen") { k ->
             Screen {
-                when (key) {
-                    "tab0" -> TodayScreen(); "tab1" -> BreatheScreen(); "tab2" -> MeditateScreen(); "tab3" -> EyesScreen(); "tab4" -> MoreScreen()
-                    "settings" -> SettingsScreen()
-                    else -> SoonScreen(key)
+                when (k) {
+                    "tab0" -> HomeScreen(); "tab1" -> HubScreen(); "tab2" -> ProgressScreen(); "tab3" -> SettingsScreen()
+                    "breathe" -> BreatheScreen(); "meditate" -> MeditateScreen(); "eyes" -> EyesScreen(); "done" -> DoneScreen()
+                    else -> SoonScreen(k)
                 }
             }
         }
-        // долна лента: скрива се по време на практика и в подекраните
-        AnimatedVisibility(Nav.sub == null && Session.active == null, Modifier.align(Alignment.BottomCenter),
+        AnimatedVisibility(Nav.sub == null, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut()) { TabBar() }
         Toast(Modifier.align(Alignment.BottomCenter))
     }
     Nav.sheet?.let { content ->
-        ModalBottomSheet(onDismissRequest = { Nav.sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.bg) {
+        ModalBottomSheet(onDismissRequest = { Nav.sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.bgTop) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
         }
     }
 }
 
-/** Общ контейнер на екран: отстъпи, превъртане, максимална ширина за таблет. */
+@Composable
+private fun Glow(color: Color, x: Dp, y: Dp, size: Dp) {
+    Box(Modifier.offset(x - size * .37f, y - size * .37f).size(size * 1.74f)
+        .background(Brush.radialGradient(listOf(color.copy(alpha = .55f), color.copy(alpha = .22f), color.copy(alpha = 0f)))))
+}
+
+/** Общ контейнер на екран: отстъпи 20, превъртане, максимална ширина за таблет. */
 @Composable
 fun Screen(content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp), content = content)
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
     }
 }
 
+/** Горна лента на вътрешен екран: назад · заглавие · действие. */
+@Composable
+fun TopBar(title: String, sub: String, action: androidx.compose.ui.graphics.vector.ImageVector? = null, actionOn: Boolean = false, actionTint: Color? = null, onTitle: (() -> Unit)? = null, onAction: () -> Unit = {}) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RoundIcon(Fg.back, desc = "Назад", size = 48.dp) { Nav.back() }
+        Column(Modifier.weight(1f).let { if (onTitle != null) it.clip(RoundedCornerShape(14.dp)).press(RoundedCornerShape(14.dp), onClick = onTitle) else it }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text(sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        }
+        if (action != null) RoundIcon(action, actionOn, "", size = 48.dp, tint = actionTint, onClick = onAction) else Box(Modifier.size(48.dp))
+    }
+}
+
+/** Старият бутон „Назад“ за екраните, които още не са в новия дизайн. */
 @Composable
 fun BackBtn(label: String = "Назад", onClick: () -> Unit = { Nav.back() }) {
     val p = LocalPal.current
     Row(Modifier.press(RoundedCornerShape(12.dp), onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Ic.back, null, tint = p.muted, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); B(label, color = p.muted, weight = 600)
+        Icon(Fg.back, null, tint = p.muted, modifier = Modifier.size(22.dp)); B(label, color = p.muted, weight = 600)
     }
 }
 
+/** Долното меню от Figma: 72 висок, ъгли 36, бяло 90%. */
 @Composable
 private fun TabBar() {
-    val p = LocalPal.current
-    BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().height(68.dp)
-        .shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(24.dp)).padding(6.dp)) {
-        val w = maxWidth / TABS.size
-        val x by animateDpAsState(w * Nav.tab, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "ind")
-        Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(p.accentSoft))
-        Row(Modifier.fillMaxSize()) {
-            TABS.forEachIndexed { i, (icon, label) ->
-                val on = Nav.tab == i
-                Column(Modifier.weight(1f).fillMaxSize().press(RoundedCornerShape(18.dp)) { Nav.go(i) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(icon, label, tint = if (on) p.accent else p.muted, modifier = Modifier.size(if (on) 24.dp else 22.dp))
-                    Text(label, color = if (on) p.ink else p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = Body)
-                }
+    val p = LocalPal.current; val sh = RoundedCornerShape(36.dp)
+    Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, bottom = 14.dp).widthIn(max = 480.dp).fillMaxWidth().height(72.dp)
+        .softShadow(sh, p).clip(sh).background(if (p.dark) p.surface2 else Color.White.copy(alpha = .9f)).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        TABS.forEachIndexed { i, t ->
+            val on = Nav.tab == i
+            Column(Modifier.clip(RoundedCornerShape(22.dp)).background(if (on) p.accent.copy(alpha = .16f) else Color.Transparent).press(RoundedCornerShape(22.dp)) { Nav.go(i) }
+                .padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(t.icon, t.label, tint = if (on) p.accent else p.muted, modifier = Modifier.size(24.dp))
+                Text(t.label, color = if (on) p.accent else p.muted, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = Body)
             }
         }
     }
@@ -155,10 +180,10 @@ private fun Toast(modifier: Modifier) {
     val p = LocalPal.current
     val t = Nav.toast
     LaunchedEffect(t) { if (t != null) { delay(3500); if (Nav.toast == t) Nav.toast = null } }
-    AnimatedVisibility(t != null, modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp),
+    AnimatedVisibility(t != null, modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp),
         enter = slideInVertically { it } + fadeIn(), exit = fadeOut()) {
-        Box(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(p.ink).padding(horizontal = 18.dp, vertical = 12.dp)) {
-            Text(t?.first ?: "", color = p.bg, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Box(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(p.ink).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(t?.first ?: "", color = p.bgTop, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
 }
@@ -166,7 +191,7 @@ private fun Toast(modifier: Modifier) {
 @Composable
 fun ColumnScope.InfoSheet(x: bg.tihapauza.app.data.Info) {
     val p = LocalPal.current
-    Eyebrow("За какво помага"); H2(x.title); Lede(x.what)
+    Eyebrow("За какво помага"); H2(x.title, 24.sp); Lede(x.what)
     x.helps.forEach { h -> Row { Text("•  ", color = p.accent, fontFamily = Body, fontSize = 15.sp); Text(h, color = p.ink, fontFamily = Body, fontSize = 15.sp, lineHeight = 22.sp) } }
     x.tip?.let { Text("Съвет: $it", color = p.ink, fontFamily = Body, fontSize = 14.sp, lineHeight = 20.sp) }
     x.caution?.let { Note(it) }
@@ -176,7 +201,7 @@ fun ColumnScope.InfoSheet(x: bg.tihapauza.app.data.Info) {
 /** Екраните от следващите етапи (засега само в старата версия). */
 @Composable
 fun ColumnScope.SoonScreen(key: String) {
-    BackBtn()
-    Eyebrow("Скоро"); H1("Идва в следващата версия")
+    TopBar("Скоро", "Идва в следващата версия")
     Lede("Тази практика още се пренася в новото приложение. Дотогава я има в старата версия на „Тиха пауза“.")
+    if (key.isEmpty()) Offset.Zero
 }

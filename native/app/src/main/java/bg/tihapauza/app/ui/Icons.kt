@@ -23,6 +23,32 @@ private fun icon(vararg paths: String, fill: Boolean = false): ImageVector {
     return b.build()
 }
 
+/** Иконите от компонентите във Figma (24×24, линия 1,5), нарисувани наново. */
+private fun icon15(vararg paths: String): ImageVector {
+    val b = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+    paths.forEach { d -> b.addPath(PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) }
+    return b.build()
+}
+
+object Fg {
+    val wind = icon15("M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5", "M3 12h15a2.5 2.5 0 1 1-2.5 2.5", "M3 15.5h7.5")
+    val moon = icon15("M20 14.2A8 8 0 0 1 9.8 4a7 7 0 1 0 10.2 10.2z")
+    val leaf = icon15("M5 19c0-8 5-13 14-14 0 9-5 14-13 14z", "M5 19c3-4 6-7 10-10")
+    val headphones = icon15("M4 15v-3a8 8 0 0 1 16 0v3", "M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z", "M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z")
+    val home = icon15("M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z")
+    val stats = icon15("M6 19v-4", "M12 19V9", "M18 19V5")
+    val profile = icon15(circ(12f, 8f, 3.5f), "M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5")
+    val back = icon15("M14.5 6l-6 6 6 6")
+    val heart = icon15("M12 19.5S4 14.8 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.5-8 10.2-8 10.2z")
+    val replay = icon15("M4.5 12a7.5 7.5 0 1 0 2.2-5.3", "M4.5 4v4.5H9")
+    val flame = icon15("M12 20c-3.3 0-6-2.4-6-5.6 0-3.4 3-5.4 3.6-8.9 2.4 1.3 3.4 3.3 3.2 5.5 1-.6 1.6-1.7 1.8-2.8C16.6 9.8 18 12 18 14.4 18 17.6 15.3 20 12 20z")
+    val check = icon15("M5 12.5l4.5 4.5L19 7.5")
+    val sound = icon15("M5 9.5v5h3l4.5 4V5.5L8 9.5z", "M16 9a4 4 0 0 1 0 6")
+    val play = icon("M8 5.5v13l10.5-6.5z", fill = true)
+    val pause = icon(rect(7f, 5.5f, 3.2f, 13f, 1.2f), rect(13.8f, 5.5f, 3.2f, 13f, 1.2f), fill = true)
+    val stop = icon(rect(6.5f, 6.5f, 11f, 11f, 2f), fill = true)
+}
+
 object Ic {
     val today = icon(circ(12f, 12f, 4f), "M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4")
     val breathe = icon("M3 9h11a3 3 0 1 0-3-3", "M3 15h15a3 3 0 1 1-3 3", "M3 12h7")

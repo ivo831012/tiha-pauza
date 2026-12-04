@@ -67,9 +67,10 @@ private val DIRS = mapOf("l" to (-74f to 0f), "r" to (74f to 0f), "u" to (0f to 
 fun ColumnScope.EyesScreen() {
     val p = LocalPal.current
     val running = Session.active == "eyes"
+    TopBar("Упражнения за очите", "около 3½ минути", action = Fg.sound, actionOn = !Prefs.voiceOn) { Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush() }
     AnimatedVisibility(!running, enter = fadeIn(), exit = fadeOut()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Eyebrow("Очи · около 3½ минути"); H1("Гледай в стаята, не в екрана")
+            H1("Гледай в стаята, не в екрана", 26.sp, 32.sp)
             Lede("Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.")
             InfoLink { Nav.info("eyes") }
         }

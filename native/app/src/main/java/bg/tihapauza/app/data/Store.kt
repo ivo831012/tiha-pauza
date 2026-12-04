@@ -56,8 +56,10 @@ object Stats { var version by mutableStateOf(0); fun bump() { version++ } }
 
 /** Настройки с автоматично записване. */
 object Prefs {
-    var palette by Persist("p.palette", "auto")
-    var anim by Persist("p.anim", "flower")
+    var palette by Persist("p.palette2", "mist")
+    var name by Persist("p.name", "Иво")
+    var favs by Persist("p.favs", "")
+    var anim by Persist("p.anim2", "sphere")
     var voiceOn by PersistB("p.voice", true)
     var ttsVoice by Persist("p.ttsVoice", "")
     var voiceRate by Persist("p.rate", "1.0")
