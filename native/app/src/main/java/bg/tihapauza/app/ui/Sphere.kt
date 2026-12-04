@@ -76,8 +76,8 @@ fun BreathSphere(b: Float, progress: Float, number: String, unit: String, modifi
             core(p, c, 100 * u * k)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(number, color = Color.White, fontFamily = Body, fontWeight = FontWeight.ExtraLight, fontSize = 76.sp, lineHeight = 80.sp, style = numStyle)
-            if (unit.isNotEmpty()) Text(unit, color = Color.White, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(number, color = p.onOrb, fontFamily = Body, fontWeight = FontWeight.ExtraLight, fontSize = 76.sp, lineHeight = 80.sp, style = numStyle)
+            if (unit.isNotEmpty()) Text(unit, color = p.onOrb, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         }
     }
 }

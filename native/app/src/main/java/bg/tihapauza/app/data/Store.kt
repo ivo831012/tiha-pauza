@@ -60,6 +60,7 @@ object Prefs {
     var name by Persist("p.name", "Иво")
     var favs by Persist("p.favs", "")
     var anim by Persist("p.anim2", "sphere")
+    var headFont by Persist("p.headfont", "lora")
     var voiceOn by PersistB("p.voice", true)
     var ttsVoice by Persist("p.ttsVoice", "")
     var voiceRate by Persist("p.rate", "1.0")

@@ -10,6 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,7 +73,8 @@ private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to 
 private fun phaseName(k: String) = Content.phaseName[k] ?: k
 private fun secs(x: Double) = if (x % 1.0 == 0.0) x.toInt().toString() else x.toString().replace('.', ',')
 
-/** 02 · Дишане – по дизайна във Figma. */
+/** 02 · Дишане – по дизайна във Figma; събира се на екрана без превъртане. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ColumnScope.BreatheScreen() {
     val pl = LocalPal.current
@@ -82,34 +86,34 @@ fun ColumnScope.BreatheScreen() {
     LaunchedEffect(Unit) { while (true) withFrameNanos { now = it } }
 
     TopBar(if (p.special) "Wim Hof" else p.name.let { if (it.first().isDigit()) "Дишане $it" else it },
-        if (running) BreathUi.cycle else "${durLabel(p)} · смени",
+        if (running) BreathUi.cycle else "${durLabel(p)} · смени ▾",
         action = Fg.sound, actionOn = !Prefs.voiceOn, onTitle = { if (!running) Nav.sheet = { BreathSheet() } }) {
         Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush(); Nav.say(if (Prefs.voiceOn) "Гласът е включен" else "Гласът е изключен")
     }
-    Spacer(Modifier.height(32.dp))
     // фаза
-    AnimatedContent(BreathUi.phase.ifEmpty { p.tag } to BreathUi.phaseSub.ifEmpty { if (running) "" else "докосни бутона, когато си готов" },
+    AnimatedContent(BreathUi.phase.ifEmpty { p.tag } to BreathUi.phaseSub.ifEmpty { if (running) " " else "натисни бутона, когато си готов" },
         transitionSpec = { (fadeIn(tween(400)) + slideInVertically { it / 6 }) togetherWith fadeOut(tween(250)) }, label = "ph",
-        modifier = Modifier.fillMaxWidth()) { (t, s) ->
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { (t, s) ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(t, color = pl.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 44.sp, textAlign = TextAlign.Center)
-            Text(s, color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+            Text(t, color = pl.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 42.sp, textAlign = TextAlign.Center, maxLines = 1)
+            Text(s, color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
-    // сфера с прогрес по реалното време
+    // сфера с прогрес по реалното време: заема цялото свободно място
     val b = BreathUi.breath.value(if (now == 0L) System.nanoTime() else Session.clock()).first.toFloat()
     val tapMod = if (BreathUi.waitingTap) Modifier.clickable(remember { MutableInteractionSource() }, null) { BreathUi.tap?.complete(Unit) } else Modifier
-    if (Prefs.anim == "sphere") BreathSphere(b, BreathUi.progress, BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, if (BreathUi.waitingTap) "докосни" else "секунди",
-        Modifier.widthIn(max = 372.dp).fillMaxWidth().height(320.dp).align(Alignment.CenterHorizontally).then(tapMod))
-    else BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally).then(tapMod))
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(tapMod), contentAlignment = Alignment.Center) {
+        val s = minOf(maxWidth, maxHeight, 372.dp)
+        if (Prefs.anim == "sphere") BreathSphere(b, BreathUi.progress, BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, if (BreathUi.waitingTap) "докосни" else "секунди", Modifier.size(s))
+        else BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.size(s))
+    }
     // фази
     val phases = if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         phases.forEachIndexed { i, ph -> Chip("${phaseName(ph.kind).substringBefore(' ')} · ${secs(ph.sec)}", running && i == BreathUi.phaseIdx) {} }
     }
-    Text(if (running) BreathUi.left else "${durLabel(p)}", color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, style = numStyle,
+    Text(if (running) BreathUi.left else durLabel(p), color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, style = numStyle,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(12.dp))
     // управление
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         RoundIcon(Fg.stop, desc = "Спри", enabled = running) { Session.stop() }
@@ -120,7 +124,6 @@ fun ColumnScope.BreatheScreen() {
             Nav.say(if (fav) "Махнато от любими" else "Добавено в любими")
         }
     }
-    if (!running) { InfoLink { Nav.info(p.id) }; Note("Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.") }
 }
 
 @Composable
@@ -142,6 +145,8 @@ private fun ColumnScope.BreathSheet() {
         Eyebrow("Продължителност")
         ChipRow { DURS.filter { it.first != "c4" || Prefs.breathPat == "478" }.forEach { (k, l) -> Chip(l, Prefs.breathDur == k) { Prefs.breathDur = k } } }
     }
+    InfoLink { Nav.info(pattern().id) }
+    Note("Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.")
     Btn("Готово", Modifier.fillMaxWidth()) { Nav.sheet = null }
 }
 
@@ -160,8 +165,8 @@ private fun startBreath(p: Pattern) {
     val b = BreathUi.breath; b.phases = p.phases
     Session.start("breathe", onEnd = { done, sec -> finishTo(done, sec, "Дишане ${p.name}"); if (done) { Sound.bell(528.0, 3.5); Session.scope.launch { Voice.say(Content.say["breathDone"] ?: "") } } }) {
         BreathUi.progress = 0f; BreathUi.phase = "Издишай всичко"; BreathUi.phaseSub = "отпусни раменете"; BreathUi.count = ""
-        Sound.bell(528.0, 2.5, .15); launch { Voice.say(Content.say["breathStart"] ?: "") }
-        b.set(0.0, 2.4, 0, Session.clock()); Session.sleepFor(2600)
+        Sound.bell(528.0, 2.5, .15); val intro = launch { Voice.say(Content.say["breathStart"] ?: "") }
+        b.set(0.0, 2.4, 0, Session.clock()); Session.sleepFor(2600); intro.join(); Session.sleepFor(300)
         val t0 = Session.clock(); var cyc = 0
         fun el() = (Session.clock() - t0) / 1e9
         while (true) {
@@ -203,7 +208,7 @@ private fun startWimHof() {
         }
         finishTo(done, sec, "Wim Hof")
     }) {
-        BreathUi.phase = "Подготви се"; BreathUi.phaseSub = "седнал или легнал"; launch { Voice.say(Content.wh["intro"] ?: "") }; Session.sleepFor(5000)
+        BreathUi.phase = "Подготви се"; BreathUi.phaseSub = "седнал или легнал"; val intro = launch { Voice.say(Content.wh["intro"] ?: "") }; Session.sleepFor(3000); intro.join(); Session.sleepFor(500)
         for (r in 1..rounds) {
             if (r > 1) { launch { Voice.say(Content.wh["next"] ?: "") }; Session.sleepFor(2500) }
             BreathUi.cycle = "Рунд $r от $rounds"; BreathUi.progress = (r - 1f) / rounds

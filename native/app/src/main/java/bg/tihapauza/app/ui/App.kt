@@ -99,7 +99,7 @@ fun App() {
             else if (!targetState.startsWith("tab")) slideInHorizontally { it } togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
             else slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it }
         }, label = "screen") { k ->
-            Screen {
+            Screen(scroll = k !in setOf("breathe", "meditate", "done")) {
                 when (k) {
                     "tab0" -> HomeScreen(); "tab1" -> HubScreen(); "tab2" -> ProgressScreen(); "tab3" -> SettingsScreen()
                     "breathe" -> BreatheScreen(); "meditate" -> MeditateScreen(); "eyes" -> EyesScreen(); "done" -> DoneScreen()
@@ -126,11 +126,14 @@ private fun Glow(color: Color, x: Dp, y: Dp, size: Dp) {
 
 /** Общ контейнер на екран: отстъпи 20, превъртане, максимална ширина за таблет. */
 @Composable
-fun Screen(content: @Composable ColumnScope.() -> Unit) {
+fun Screen(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+        if (scroll) Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
+        // без превъртане: всичко се събира на екрана, а главният елемент заема останалото място
+        else Column(Modifier.widthIn(max = 520.dp).fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 

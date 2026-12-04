@@ -36,6 +36,8 @@ data class Pal(
     val mint: Color = accent2,
 ) {
     val accentSoft get() = accent.copy(alpha = if (dark) .15f else .16f)
+    /** Цвят на текст и икони върху сферата и градиентните бутони. */
+    val onOrb get() = if (dark) accentInk else Color.White
 }
 
 private fun c(h: Long) = Color(h)
@@ -65,9 +67,17 @@ val LocalPal = staticCompositionLocalOf { MIST }
 private fun vf(res: Int, w: Int, style: FontStyle = FontStyle.Normal) =
     Font(res, FontWeight(w), style, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
-/** Заглавия: Lora SemiBold и Italic. */
-val Display = FontFamily(vf(R.font.lora, 400), vf(R.font.lora, 500), vf(R.font.lora, 600), vf(R.font.lora, 700),
-    vf(R.font.lora_italic, 400, FontStyle.Italic), vf(R.font.lora_italic, 600, FontStyle.Italic))
+/** Шрифтове за заглавията; избират се в Профил. По подразбиране Lora (по дизайна). */
+val HEAD_FONTS = listOf("lora" to ("Lora" to "Класически, с овални засечки"), "manrope" to ("Manrope" to "Чист, без засечки"),
+    "nunito" to ("Nunito" to "Мек и закръглен"), "comfortaa" to ("Comfortaa" to "Заоблен и лек"), "unbounded" to ("Unbounded" to "Модерен, широк"))
+private val LoraF by lazy { FontFamily(vf(R.font.lora, 400), vf(R.font.lora, 500), vf(R.font.lora, 600), vf(R.font.lora, 700),
+    vf(R.font.lora_italic, 400, FontStyle.Italic), vf(R.font.lora_italic, 600, FontStyle.Italic)) }
+private val NunitoF by lazy { FontFamily(vf(R.font.nunito, 400), vf(R.font.nunito, 500), vf(R.font.nunito, 600), vf(R.font.nunito, 700)) }
+private val ComfortaaF by lazy { FontFamily(vf(R.font.comfortaa, 400), vf(R.font.comfortaa, 500), vf(R.font.comfortaa, 600), vf(R.font.comfortaa, 700)) }
+private val UnboundedF by lazy { FontFamily(vf(R.font.unbounded, 300), vf(R.font.unbounded, 400), vf(R.font.unbounded, 500), vf(R.font.unbounded, 600)) }
+fun headFamily(id: String): FontFamily = when (id) { "manrope" -> Body; "nunito" -> NunitoF; "comfortaa" -> ComfortaaF; "unbounded" -> UnboundedF; else -> LoraF }
+/** Текущият шрифт за заглавия (следва избора в Профил). */
+val Display: FontFamily get() = headFamily(Prefs.headFont)
 /** Текст: Manrope, от ExtraLight (голямото число) до Bold. */
 val Body = FontFamily(vf(R.font.manrope, 200), vf(R.font.manrope, 300), vf(R.font.manrope, 400), vf(R.font.manrope, 500), vf(R.font.manrope, 600), vf(R.font.manrope, 700))
 

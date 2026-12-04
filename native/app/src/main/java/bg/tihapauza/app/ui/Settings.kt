@@ -68,6 +68,15 @@ fun ColumnScope.SettingsScreen() {
         }
     }
 
+    Eyebrow("Шрифт на заглавията")
+    HEAD_FONTS.forEach { (id, nd) ->
+        Card(Modifier.fillMaxWidth(), onClick = { Prefs.headFont = id }, selected = Prefs.headFont == id, pad = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Отдели си минута тишина", color = p.ink, fontFamily = headFamily(id), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 22.sp, maxLines = 1)
+                Text("${nd.first} · ${nd.second}", color = p.muted, fontFamily = Body, fontSize = 12.sp)
+            }
+        }
+    }
     Eyebrow("Анимация за дишане")
     ANIMS.chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

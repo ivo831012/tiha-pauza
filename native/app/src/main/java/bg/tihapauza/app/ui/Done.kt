@@ -62,8 +62,9 @@ fun ColumnScope.DoneScreen() {
     val p = LocalPal.current
     val pop = remember { Animatable(.6f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
-    Spacer(Modifier.height(24.dp))
-    Box(Modifier.size(170.dp).align(Alignment.CenterHorizontally).scale(pop.value), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val sz = minOf(170.dp, maxHeight)
+    Box(Modifier.size(sz).scale(pop.value), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
             drawCircle(Brush.radialGradient(listOf(p.mint.copy(alpha = .22f), Color.Transparent), c, size.minDimension / 2), size.minDimension / 2, c)
@@ -71,31 +72,30 @@ fun ColumnScope.DoneScreen() {
             val r = 46.dp.toPx()
             drawCircle(Brush.radialGradient(0f to p.orbHi, .55f to p.orbMid, 1f to p.orbLo, center = Offset(c.x - r * .2f, c.y - r * .25f), radius = r * 1.2f), r, c)
         }
-        Icon(Fg.check, null, tint = Color.White, modifier = Modifier.size(40.dp))
+        Icon(Fg.check, null, tint = p.onOrb, modifier = Modifier.size(40.dp))
+    }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         H1(if (Prefs.name.isNotBlank()) "Браво, ${Prefs.name}" else "Браво", 32.sp, 40.sp, center = true)
         Text("${minutesWord(DoneUi.minutes)} само за теб.\nТялото ти благодари.", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         if (DoneUi.extra.isNotEmpty()) Text(DoneUi.extra, color = p.warm, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
-    Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile(Modifier.weight(1f), "${Store.minutesOn(LocalDate.now()).roundToInt()} мин", "днес", p.warm)
         val s = Store.streak()
         StatTile(Modifier.weight(1f), "$s ${if (s == 1) "ден" else "дни"}", "подред", p.accent)
         StatTile(Modifier.weight(1f), "${weekMinutes()} мин", "тази седмица", p.mint)
     }
-    Spacer(Modifier.height(8.dp))
     Text("Как се чувстваш сега?", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MOODS4.forEach { m ->
-            MoodChip(m, DoneUi.mood == m) {
+            MoodChip(m, DoneUi.mood == m, Modifier.weight(1f)) {
                 DoneUi.mood = m
                 val l = Store.arr("tp.moodafter"); l.put(JSONObject().put("t", System.currentTimeMillis()).put("m", m).put("w", DoneUi.title)); Store.putArr("tp.moodafter", l)
             }
         }
     }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(4.dp))
     Btn("Към началото", Modifier.fillMaxWidth(), icon = Fg.home) { Nav.go(0) }
     Text("Още една пауза", color = p.accent, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
         modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(10.dp)).clickable { val f = DoneUi.from; if (f != null && f != "done") Nav.show(f) else Nav.go(0) }.padding(8.dp))

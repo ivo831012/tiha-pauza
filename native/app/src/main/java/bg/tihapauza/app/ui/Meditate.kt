@@ -87,9 +87,9 @@ fun ColumnScope.MeditateScreen() {
         Prefs.favs = (Prefs.favs.split(',').filter { it.isNotBlank() && it != "m:${m.id}" } + if (fav) emptyList() else listOf("m:${m.id}")).joinToString(",")
         Nav.say(if (fav) "Махнато от любими" else "Добавено в любими")
     }
-    Cover(m, total, running)
+    Cover(m, total, running, Modifier.weight(1f, fill = false).heightIn(min = 120.dp, max = 280.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(m.name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp)
+        Text(m.name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 32.sp, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Fg.headphones, null, tint = p.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp))
             Text(voiceLine(), color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
@@ -109,11 +109,6 @@ fun ColumnScope.MeditateScreen() {
             Text(fmt(total), color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 13.sp, style = numStyle)
         }
     }
-    if (running && Prefs.medText && MedUi.prompt.isNotEmpty()) {
-        AnimatedContent(MedUi.prompt, transitionSpec = { fadeIn(tween(800)) togetherWith fadeOut(tween(600)) }, label = "prompt") { t ->
-            Text(t, color = p.ink, fontFamily = Display, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 17.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp))
-        }
-    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         RoundIcon(Fg.replay, desc = "15 секунди назад", enabled = running) { MedUi.rewind += 15_000_000_000L }
         Fab(running, Session.paused) { if (!running) startMed(m, total) else Session.togglePause() }
@@ -121,8 +116,13 @@ fun ColumnScope.MeditateScreen() {
     }
     // следва
     val next = Content.meditations[(Content.meditations.indexOf(m) + 1) % Content.meditations.size]
-    NextCard(next.name, "${Prefs.medDur} мин") { if (!running) { Prefs.medType = next.id; MedUi.prompt = "" } else Nav.say("Първо спри текущата медитация") }
-    if (!running) InfoLink { Nav.info(m.id) }
+    if (running) {
+        // по време на медитацията на мястото на „Следва“ е текущото напътствие
+        AnimatedContent(if (Prefs.medText) MedUi.prompt else "", transitionSpec = { fadeIn(tween(800)) togetherWith fadeOut(tween(600)) }, label = "prompt") { t ->
+            Text(t.ifEmpty { " " }, color = p.ink, fontFamily = Display, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 16.sp, lineHeight = 23.sp,
+                textAlign = TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().height(70.dp))
+        }
+    } else NextCard(next.name, "${Prefs.medDur} мин") { Prefs.medType = next.id; MedUi.prompt = "" }
 }
 
 @Composable
@@ -141,18 +141,18 @@ private fun NextCard(name: String, dur: String, onClick: () -> Unit) {
 
 /** Обложката: градиент 150° #4E7A6E → #E3C6A8, луна със сияние, звезди и етикет. */
 @Composable
-private fun Cover(m: Meditation, total: Double, running: Boolean) {
+private fun Cover(m: Meditation, total: Double, running: Boolean, modifier: Modifier) {
     val p = LocalPal.current
     val pulse = rememberInfiniteTransition(label = "moon").animateFloat(.96f, 1.04f, infiniteRepeatable(tween(5000), RepeatMode.Reverse), label = "m")
     val sh = RoundedCornerShape(32.dp)
     val from = if (p.id == "mist") Color(0xFF4E7A6E) else p.orbLo; val to = if (p.id == "mist") Color(0xFFE3C6A8) else p.warm
-    Box(Modifier.fillMaxWidth().height(280.dp).clip(sh).press(sh) { if (!running) Nav.sheet = { MedSheet() } }) {
+    Box(modifier.fillMaxWidth().height(280.dp).clip(sh).press(sh) { if (!running) Nav.sheet = { MedSheet() } }) {
         Canvas(Modifier.fillMaxSize()) {
             val u = size.width / 372f
             drawRect(Brush.linearGradient(.14f to from, .86f to to, start = Offset(size.width * .18f, 0f), end = Offset(size.width * .82f, size.height)))
             drawCircle(Brush.radialGradient(listOf(Color(0xFFF6E3CC).copy(alpha = .55f), Color.Transparent), Offset(320 * u, 250 * u), 190 * u), 190 * u, Offset(320 * u, 250 * u))
             drawCircle(Brush.radialGradient(listOf(Color(0xFF6E9C8E).copy(alpha = .5f), Color.Transparent), Offset(60 * u, 40 * u), 170 * u), 170 * u, Offset(60 * u, 40 * u))
-            val mc = Offset(186 * u, 129 * u); val r = 59 * u * (if (running) pulse.value else 1f)
+            val mc = Offset(size.width / 2, size.height * .46f); val r = minOf(59 * u, size.height * .24f) * (if (running) pulse.value else 1f)
             drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .45f), Color.Transparent), mc, r * 1.9f), r * 1.9f, mc)
             drawCircle(Brush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EEE4), 1f to Color(0xFFCFE3DB), center = Offset(mc.x - r * .15f, mc.y - r * .2f), radius = r * 1.1f), r, mc)
             listOf(Triple(42f, 42f, 2f), Triple(81.5f, 97.5f, 1.5f), Triple(302.5f, 54.5f, 2.5f), Triple(331.5f, 121.5f, 1.5f), Triple(261.5f, 31.5f, 1.5f), Triple(61.5f, 201.5f, 1.5f)).forEach { (x, y, rr) ->
@@ -171,6 +171,7 @@ private fun Cover(m: Meditation, total: Double, running: Boolean) {
 private fun ColumnScope.MedSheet() {
     val p = LocalPal.current
     Eyebrow("Вид")
+    InfoLink { Nav.info(Prefs.medType) }
     Content.meditations.forEach { x ->
         Card(Modifier.fillMaxWidth(), onClick = { Prefs.medType = x.id; MedUi.prompt = "" }, selected = x.id == Prefs.medType, pad = 14.dp) {
             Column { Text(x.name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 17.sp); Text(x.desc, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 18.sp) }

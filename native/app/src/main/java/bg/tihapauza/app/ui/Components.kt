@@ -96,7 +96,7 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, shadow: Boolean = true
 @Composable fun B(t: String, size: TextUnit = 15.sp, color: Color = LocalPal.current.ink, weight: Int = 700, modifier: Modifier = Modifier) =
     Text(t, modifier, color = color, fontFamily = Body, fontWeight = FontWeight(weight), fontSize = size, lineHeight = size * 1.35f)
 
-@Composable fun Italic(t: String, size: TextUnit = 20.sp, color: Color = Color.White) =
+@Composable fun Italic(t: String, size: TextUnit = 20.sp, color: Color = LocalPal.current.onOrb) =
     Text(t, color = color, fontFamily = Display, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = size)
 
 /** Заглавие на секция: „Бърз избор … Виж всички“. */
@@ -130,10 +130,11 @@ fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
 
 /** Чип за настроение: активният е в мента. */
 @Composable
-fun MoodChip(text: String, on: Boolean, onClick: () -> Unit) {
+fun MoodChip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPal.current; val sh = RoundedCornerShape(20.dp)
-    Box(Modifier.press(sh, onClick = onClick).background(if (on) p.mint.copy(alpha = .16f) else p.surface).border(1.dp, if (on) p.mint else p.ink.copy(alpha = .08f), sh).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(text, color = if (on) p.mint else p.muted, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+    Box(modifier.press(sh, onClick = onClick).background(if (on) p.mint.copy(alpha = .16f) else p.surface).border(1.dp, if (on) p.mint else p.ink.copy(alpha = .08f), sh).padding(horizontal = 6.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center) {
+        Text(text, color = if (on) p.mint else p.muted, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -164,7 +165,7 @@ fun Fab(running: Boolean, paused: Boolean = false, onClick: () -> Unit) {
         .press(CircleShape, onClick = onClick).background(Brush.horizontalGradient(listOf(p.btnFrom, p.btnTo))), contentAlignment = Alignment.Center) {
         val showPause = running && !paused
         AnimatedContent(showPause, transitionSpec = { (scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) }, label = "fab") { pz ->
-            Icon(if (pz) Fg.pause else Fg.play, if (pz) "Пауза" else "Започни", tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(if (pz) Fg.pause else Fg.play, if (pz) "Пауза" else "Започни", tint = p.onOrb, modifier = Modifier.size(28.dp))
         }
     }
 }
