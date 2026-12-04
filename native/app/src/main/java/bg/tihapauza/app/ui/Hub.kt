@@ -44,7 +44,7 @@ private fun soon(key: String) = { Nav.open(key) }
 
 private fun items(cat: Int): List<Item> = when (cat) {
     0 -> Content.patterns.map { x ->
-        val name = x.name.let { if (it.first().isDigit()) "Дишане $it" else it }
+        val name = LONG[x.name] ?: x.name.let { if (it.first().isDigit()) "Дишане $it" else it }
         val ph = x.phases.joinToString("-") { s -> if (s.sec % 1.0 == 0.0) s.sec.toInt().toString() else s.sec.toString().replace('.', ',') }
         Item(if (x.special) Fg.flame else Fg.wind, name, if (x.special) x.tag else "${x.tag} · $ph", go = breath(x.id))
     }
@@ -67,7 +67,10 @@ private fun items(cat: Int): List<Item> = when (cat) {
         Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", true, soon("focus")))
 }
 
+private val LONG = mapOf("Квадратно" to "Квадратно дишане", "Кохерентно" to "Кохерентно дишане", "Будно" to "Будно дишане", "Въздишка" to "Физиологична въздишка")
+
 /** Раздел „Практики“: всичко по категории. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ColumnScope.HubScreen() {
     val p = LocalPal.current
@@ -75,7 +78,7 @@ fun ColumnScope.HubScreen() {
         Text("Практики", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
         Text("Избери как да спреш за малко", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CATS.forEachIndexed { i, c ->
             val on = Nav.cat == i
             Text(c, color = if (on) p.bg else p.ink, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,

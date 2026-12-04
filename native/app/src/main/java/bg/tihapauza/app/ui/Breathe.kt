@@ -86,7 +86,7 @@ fun ColumnScope.BreatheScreen() {
     LaunchedEffect(Unit) { while (true) withFrameNanos { now = it } }
 
     TopBar(if (p.special) "Wim Hof" else p.name.let { if (it.first().isDigit()) "Дишане $it" else it },
-        if (running) BreathUi.cycle else "${durLabel(p)} · смени ▾",
+        if (running) BreathUi.cycle else "${durLabel(p)} · смени",
         action = Fg.sound, actionOn = !Prefs.voiceOn, onTitle = { if (!running) Nav.sheet = { BreathSheet() } }) {
         Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush(); Nav.say(if (Prefs.voiceOn) "Гласът е включен" else "Гласът е изключен")
     }

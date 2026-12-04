@@ -41,7 +41,13 @@ import kotlin.math.roundToInt
 fun ColumnScope.SettingsScreen() {
     val p = LocalPal.current
     val ctx = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Lede("Настрой приложението за себе си"); H1("Профил") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Профил", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
+            Text("Настрой приложението за себе си", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        }
+        Avatar(46.dp) {}
+    }
     Eyebrow("Как да те наричам")
     androidx.compose.material3.OutlinedTextField(Prefs.name, { Prefs.name = it.take(24) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp), placeholder = { Text("Име", fontFamily = Body) },

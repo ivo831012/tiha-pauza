@@ -119,7 +119,7 @@ fun Avatar(size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
 
 /** Голяма цветна плочка с илюстрация и стрелка. */
 @Composable
-fun Tile(title: String, sub: String, color: Color, illus: String, modifier: Modifier = Modifier, height: Int = 140, onClick: () -> Unit) {
+fun Tile(title: String, sub: String, color: Color, illus: String, modifier: Modifier = Modifier, height: Int = 158, onClick: () -> Unit) {
     val p = LocalPal.current; val sh = RoundedCornerShape(26.dp)
     Box(modifier.height(height.dp).press(sh, onClick = onClick).background(color)) {
         Illus(illus, color, Modifier.size(92.dp).align(Alignment.BottomEnd).offset(10.dp, 10.dp))
