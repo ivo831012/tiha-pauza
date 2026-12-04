@@ -63,11 +63,11 @@ object Reminders {
 
     private fun hm(s: String): Pair<Int, Int> = s.split(":").let { (it.getOrNull(0)?.toIntOrNull() ?: 8) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
 
-    private fun nextTime(it: Item): Long {
+    private fun nextTime(x: Item): Long {
         val now = LocalDateTime.now(); var d = LocalDate.now()
         repeat(8) {
-            val t = LocalDateTime.of(d, LocalTime.of(it.h.coerceIn(0, 23), it.m))
-            if (t.isAfter(now) && (it.weekday == 0 || d.dayOfWeek == DayOfWeek.of(it.weekday))) return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val t = LocalDateTime.of(d, LocalTime.of(x.h.coerceIn(0, 23), x.m))
+            if (t.isAfter(now) && (x.weekday == 0 || d.dayOfWeek == DayOfWeek.of(x.weekday))) return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             d = d.plusDays(1)
         }
         return System.currentTimeMillis() + 86_400_000L
