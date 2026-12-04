@@ -40,34 +40,34 @@ private data class Item(val icon: ImageVector, val title: String, val sub: Strin
 
 private fun breath(id: String, dur: String? = null) = { Prefs.breathPat = id; if (dur != null) Prefs.breathDur = dur; Nav.open("breathe") }
 private fun med(id: String, dur: String? = null) = { Prefs.medType = id; if (dur != null) Prefs.medDur = dur; Nav.open("meditate") }
-private fun soon(key: String) = { Nav.open(key) }
+private fun soon(key: String) = { Nav.open(key) }  // всички вече са пренесени
 
 private fun items(cat: Int): List<Item> = when (cat) {
     0 -> Content.patterns.map { x ->
         val name = LONG[x.name] ?: x.name.let { if (it.first().isDigit()) "Дишане $it" else it }
         val ph = x.phases.joinToString("-") { s -> if (s.sec % 1.0 == 0.0) s.sec.toInt().toString() else s.sec.toString().replace('.', ',') }
         Item(if (x.special) Fg.flame else Fg.wind, name, if (x.special) x.tag else "${x.tag} · $ph", go = breath(x.id))
-    } + Item(Ic.lungs, "Тест за задържане на дъха", "BOLT · веднъж седмично", true, soon("bolt"))
+    } + Item(Ic.lungs, "Тест за задържане на дъха", "BOLT · веднъж седмично", go = soon("bolt"))
     1 -> Content.meditations.map { m -> Item(if (m.id == "silence") Fg.moon else Fg.headphones, m.name, m.desc.substringBefore('.'), go = med(m.id)) }
     2 -> listOf(
         Item(Fg.wind, "Дишане 4-7-8", "Успокоява за сън · 5 мин", go = breath("478", "5")),
         Item(Fg.wind, "Дълго издишване", "Забавя пулса · 5 мин", go = breath("ext", "5")),
         Item(Fg.headphones, "Сканиране на тялото", "Отпусни се част по част · 10 мин", go = med("body", "10")),
-        Item(Fg.moon, "Заспиване", "Дишане и отпускане в леглото", true, soon("sleep")),
-        Item(Ic.music, "Звуци за сън", "Дъжд, море, вятър, с таймер", true, soon("sounds")))
+        Item(Fg.moon, "Заспиване", "Дишане, отпускане и сам изгасва", go = soon("sleep")),
+        Item(Ic.music, "Фонови звуци", "Дъжд, море, вятър, с таймер", go = soon("sounds")))
     3 -> listOf(
         Item(Fg.eye, "Упражнения за очите", "С глас и вибрация · 3½ мин", go = { Nav.open("eyes") }),
-        Item(Ic.stretch, "Разтягане на бюрото", "10 движения · 4½ мин", true, soon("stretch")),
-        Item(Ic.hand, "Мускулна релаксация", "Стегни и отпусни · 5 мин", true, soon("pmr")),
-        Item(Ic.ground, "Заземяване 5-4-3-2-1", "При тревожност", true, soon("ground")),
-        Item(Ic.walk, "Медитация при ходене", "5–15 минути навън", true, soon("walk")),
-        Item(Ic.snow, "Студен душ", "От 15 секунди до 2 минути", true, soon("cold")))
+        Item(Ic.stretch, "Разтягане на бюрото", "10 движения · 4½ мин", go = soon("stretch")),
+        Item(Ic.hand, "Мускулна релаксация", "Стегни и отпусни · 5 мин", go = soon("pmr")),
+        Item(Ic.ground, "Заземяване 5-4-3-2-1", "При тревожност", go = soon("ground")),
+        Item(Ic.walk, "Медитация при ходене", "5–15 минути навън", go = soon("walk")),
+        Item(Ic.snow, "Студен душ", "От 15 секунди до 2 минути", go = soon("cold")))
     else -> listOf(
-        Item(Ic.brain, "Памет и внимание", "5 кратки игри", true, soon("brain")),
-        Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", true, soon("focus")),
-        Item(Ic.calendar, "7 дни за начало", "По една практика на ден", true, soon("program")),
-        Item(Ic.journal, "Три добри неща", "И кратък вечерен преглед", true, soon("journal")),
-        Item(Ic.bell, "Рутини и напомняния", "В избрани дни и час", true, soon("routines")))
+        Item(Ic.brain, "Памет и внимание", "5 кратки игри", go = soon("brain")),
+        Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", go = soon("focus")),
+        Item(Ic.calendar, "7 дни за начало", "По една практика на ден", go = soon("program")),
+        Item(Ic.journal, "Три добри неща", "И кратък вечерен преглед", go = soon("journal")),
+        Item(Ic.bell, "Рутини и напомняния", "В избрани дни и час", go = soon("routines")))
 }
 
 private val LONG = mapOf("Квадратно" to "Квадратно дишане", "Кохерентно" to "Кохерентно дишане", "Будно" to "Будно дишане", "Въздишка" to "Физиологична въздишка")

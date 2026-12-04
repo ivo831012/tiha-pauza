@@ -145,6 +145,7 @@ private fun ColumnScope.BreathSheet() {
         Eyebrow("Продължителност")
         ChipRow { DURS.filter { it.first != "c4" || Prefs.breathPat == "478" }.forEach { (k, l) -> Chip(l, Prefs.breathDur == k) { Prefs.breathDur = k } } }
     }
+    if (!pattern().special) ListBox { SwitchRow("Заспиване след дишането", "Гласът отпуска тялото, екранът изгасва сам", Prefs.sleepAfter) { Prefs.sleepAfter = it } }
     InfoLink { Nav.info(pattern().id) }
     Note("Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.")
     Btn("Готово", Modifier.fillMaxWidth()) { Nav.sheet = null }
@@ -163,7 +164,10 @@ private fun startBreath(p: Pattern) {
     val cycles = (total / cl).roundToInt()
     val hasIn2 = p.phases.any { it.kind == "in2" }
     val b = BreathUi.breath; b.phases = p.phases
-    Session.start("breathe", onEnd = { done, sec -> finishTo(done, sec, "Дишане ${p.name}"); if (done) { Sound.bell(528.0, 3.5); Session.scope.launch { Voice.say(Content.say["breathDone"] ?: "") } } }) {
+    Session.start("breathe", onEnd = { done, sec ->
+        if (done && Prefs.sleepAfter) { BreathUi.reset(); Sound.bell(528.0, 3.5); Nav.show("sleep"); startSleep(true) }
+        else { finishTo(done, sec, "Дишане ${p.name}"); if (done) { Sound.bell(528.0, 3.5); Session.scope.launch { Voice.say(Content.say["breathDone"] ?: "") } } }
+    }) {
         BreathUi.progress = 0f; BreathUi.phase = "Издишай всичко"; BreathUi.phaseSub = "отпусни раменете"; BreathUi.count = ""
         Sound.bell(528.0, 2.5, .15); val intro = launch { Voice.say(Content.say["breathStart"] ?: "") }
         b.set(0.0, 2.4, 0, Session.clock()); Session.sleepFor(2600); intro.join(); Session.sleepFor(300)

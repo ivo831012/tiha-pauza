@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,11 +65,15 @@ object Nav {
     var sub by mutableStateOf<String?>(null)
     var sheet by mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null)
     var toast by mutableStateOf<Pair<String, Long>?>(null)
+    /** Затъмняване на целия екран (заспиване, ходене); докосване го маха за малко. */
+    var dim by mutableStateOf(0f)
+    /** Затваря приложението (след заспиване). */
+    var exitApp: () -> Unit = {}
     fun go(t: Int) { if (Session.active != null) Session.stop(); sub = null; tab = t }
-    fun open(s: String) { Session.stop(); sub = s }
+    fun open(s: String) { Session.stop(); dim = 0f; sub = s }
     /** Отваря екран, без да спира практиката (напр. „Готово“ след края). */
     fun show(s: String) { sub = s }
-    fun back() { Session.stop(); sub = null }
+    fun back() { Session.stop(); dim = 0f; sub = null }
     fun say(msg: String) { toast = msg to System.nanoTime() }
     fun info(key: String) { val x = Content.info[key] ?: return; sheet = { InfoSheet(x) } }
 }
@@ -81,7 +86,7 @@ private val TABS = listOf(Tab(Fg.home, "Начало"), Tab(Fg.practices, "Пр�
 fun App() {
     val p = LocalPal.current
     val view = LocalView.current
-    view.keepScreenOn = Session.active != null && !Session.paused
+    view.keepScreenOn = Session.active != null && !Session.paused && !(Session.active == "sleep" && !SleepUi.keepScreen)
     BackHandler(enabled = Nav.sub != null || Nav.tab != 0 || Session.active != null) {
         when { Nav.sub != null -> Nav.back(); Session.active != null -> Session.stop(); else -> Nav.go(0) }
     }
@@ -105,6 +110,9 @@ fun App() {
                 when (k) {
                     "tab0" -> HomeScreen(); "tab1" -> HubScreen(); "tab2" -> ProgressScreen(); "tab3" -> SettingsScreen()
                     "breathe" -> BreatheScreen(); "meditate" -> MeditateScreen(); "eyes" -> EyesScreen(); "done" -> DoneScreen()
+                    "stretch" -> StretchScreen(); "pmr" -> PmrScreen(); "ground" -> GroundScreen(); "cold" -> ColdScreen(); "bolt" -> BoltScreen()
+                    "walk" -> WalkScreen(); "sleep" -> SleepScreen(); "sounds" -> SoundsScreen(); "focus" -> FocusScreen(); "brain" -> BrainScreen()
+                    "program" -> ProgramScreen(); "journal" -> JournalScreen(); "routines" -> RoutinesScreen()
                     else -> SoonScreen(k)
                 }
             }
@@ -112,6 +120,18 @@ fun App() {
         AnimatedVisibility(Nav.sub == null, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut()) { TabBar() }
         Toast(Modifier.align(Alignment.BottomCenter))
+        // затъмняване: докосване показва екрана за 8 секунди
+        val dimA by androidx.compose.animation.core.animateFloatAsState(Nav.dim, androidx.compose.animation.core.tween(3000), label = "dim")
+        var peek by androidx.compose.runtime.remember { mutableStateOf(0L) }
+        LaunchedEffect(peek) { if (peek != 0L) { delay(8000); peek = 0L } }
+        if (Nav.dim > 0f && (Session.active == "sleep" || Session.active == "walk" || Session.active == null)) {
+            val a = if (peek != 0L) 0f else dimA
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = a)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
+                if (Session.active == null) Nav.dim = 0f else peek = System.nanoTime()
+            }, contentAlignment = Alignment.Center) {
+                if (a > .5f) Text("Докосни, за да видиш екрана", color = Color.White.copy(alpha = .25f), fontFamily = Body, fontSize = 13.sp)
+            }
+        }
     }
     Nav.sheet?.let { content ->
         ModalBottomSheet(onDismissRequest = { Nav.sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.bgTop) {

@@ -30,7 +30,18 @@ object Session {
     private lateinit var app: Context
     val scope: CoroutineScope = MainScope()
     private val labels = mapOf("breathe" to "Дишане", "medit" to "Медитация", "eyes" to "Упражнения за очите", "stretch" to "Разтягане",
-        "pmr" to "Мускулна релаксация", "sleep" to "Заспиване", "cold" to "Студен душ", "walk" to "Медитация при ходене")
+        "pmr" to "Мускулна релаксация", "sleep" to "Заспиване", "cold" to "Студен душ", "walk" to "Медитация при ходене", "focus" to "Фокус")
+
+    /** Фоновите звуци държат приложението живо и без практика. */
+    var ambientAlive = false
+        private set
+    fun keepAlive(on: Boolean, title: String = "Тиха пауза · Фонови звуци") {
+        ambientAlive = on
+        if (on) { if (active == null) SessionService.start(app, title, "Звукът продължава и при заключен екран") }
+        else if (active == null) SessionService.stop(app)
+    }
+    /** Вика се при завършена практика (за програмата „7 дни“). */
+    var onDone: ((String) -> Unit)? = null
 
     fun init(c: Context) { app = c.applicationContext; SessionService.onStop = { stop() } }
 
@@ -66,14 +77,15 @@ object Session {
             try { done = block() } catch (_: CancellationException) { } finally {
                 val sec = (clock() - t0) / 1e9
                 Store.logSession(sec)
+                if (done) onDone?.invoke(kind)
                 onEnd(done, sec)
-                if (gen == my && active == kind) { active = null; paused = false; SessionService.stop(app) }
+                if (gen == my && active == kind) { active = null; paused = false; if (!ambientAlive) SessionService.stop(app) }
             }
         }
     }
 
     fun stop() {
         job?.cancel(); job = null; Voice.hush()
-        if (active != null) { active = null; paused = false; SessionService.stop(app) }
+        if (active != null) { active = null; paused = false; if (!ambientAlive) SessionService.stop(app) }
     }
 }

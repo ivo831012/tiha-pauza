@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import bg.tihapauza.app.data.Content
 import bg.tihapauza.app.data.Stats
 import bg.tihapauza.app.data.Store
 import java.time.Instant
@@ -36,6 +37,17 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val BG = Locale("bg", "BG")
+
+@Composable
+private fun RowCard(title: String, sub: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Card(Modifier.fillMaxWidth(), onClick = onClick, pad = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp); Text(sub, color = p.muted, fontFamily = Body, fontSize = 13.sp) }
+            androidx.compose.material3.Icon(Fg.arrow, null, tint = p.muted, modifier = Modifier.size(20.dp))
+        }
+    }
+}
 
 /** Раздел „Дневник“: настроение по дни, поредица, минути, мисъл за деня и последни записи. */
 @Composable
@@ -79,6 +91,13 @@ fun ColumnScope.ProgressScreen() {
         StatTile(Modifier.weight(1f), "${weekMinutes()} мин", "тази седмица", p.warm)
         StatTile(Modifier.weight(1f), "${Store.totalSessions()}", "паузи общо", p.mint)
     }
+    // дневник с благодарности и програмата
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Tile("Три добри неща", "Благодарности", p.tiles[3], "sit", Modifier.weight(1f), 130) { JournalUi.mode = 0; Nav.open("journal") }
+        Tile("Вечерен преглед", "Преди сън", p.tiles[2], "moon", Modifier.weight(1f), 130) { JournalUi.mode = 1; Nav.open("journal") }
+    }
+    val pd = Program.done().length()
+    if (pd < Content.program.size) RowCard("7 дни за начало", "$pd от ${Content.program.size} дни · ${Content.program.firstOrNull { !Program.done().has("${it.d}") }?.title ?: ""}") { Nav.open("program") }
     // мисъл за деня
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.tiles[1]).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Мисъл за деня", color = p.tileInk.copy(alpha = .65f), fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)

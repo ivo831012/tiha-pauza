@@ -10,6 +10,7 @@ data class Meditation(val id: String, val name: String, val desc: String, val in
 data class Cue(val at: Double, val dir: String, val say: String?)
 data class EyeEx(val id: String, val name: String, val dur: Double, val say: String, val cues: List<Cue>)
 data class Stretch(val name: String, val dur: Int, val how: String)
+data class ProgDay(val d: Int, val title: String, val sub: String, val kind: String, val tab: String, val sub2: String, val pat: String, val type: String, val dur: String)
 data class Info(val title: String, val what: String, val helps: List<String>, val tip: String?, val caution: String?)
 
 /** Съдържанието идва от assets/content.json, изнесено от уеб версията (scripts/export-content.mjs). */
@@ -37,6 +38,41 @@ object Content {
     lateinit var mettaSay: List<String>
         private set
     var medOutro = ""
+        private set
+    /* пренесени от старата версия */
+    var pmr: List<Pair<String, String>> = emptyList()
+        private set
+    var pmrIntro = ""
+        private set
+    var pmrRelax = ""
+        private set
+    var pmrDone = ""
+        private set
+    var ground: List<Triple<Int, String, String>> = emptyList()
+        private set
+    var groundSay: List<String> = emptyList()
+        private set
+    var sleepScan: List<String> = emptyList()
+        private set
+    var sleepEnd = ""
+        private set
+    var walkIntro = ""
+        private set
+    var walkPrompts: List<String> = emptyList()
+        private set
+    var walkEnd = ""
+        private set
+    var cold: Map<String, String> = emptyMap()
+        private set
+    var focus: Map<String, String> = emptyMap()
+        private set
+    var boltLevels: List<Pair<Int, String>> = emptyList()
+        private set
+    var program: List<ProgDay> = emptyList()
+        private set
+    var reviewQ: List<String> = emptyList()
+        private set
+    var oldMoods: List<String> = emptyList()
         private set
     lateinit var raw: JSONObject
         private set
@@ -66,6 +102,18 @@ object Content {
             Info(o.getString("t"), o.getString("what"), o.getJSONArray("helps").strs(), o.optString("tip").ifEmpty { null }, o.optString("caution").ifEmpty { null })
         } }
         en = raw.getJSONObject("EN").strMap()
+        pmr = raw.getJSONArray("PMR").arrs().map { it.getString(0) to it.getString(1) }
+        pmrIntro = raw.getString("PMR_INTRO"); pmrRelax = raw.getString("PMR_RELAX"); pmrDone = raw.getString("PMR_DONE")
+        ground = raw.getJSONArray("GROUND").arrs().map { Triple(it.getInt(0), it.getString(1), it.getString(2)) }
+        groundSay = raw.getJSONArray("GROUND_SAY").strs()
+        raw.getJSONObject("SLEEP").let { sleepScan = it.getJSONArray("scan").strs(); sleepEnd = it.getString("end") }
+        raw.getJSONObject("WALK").let { walkIntro = it.getString("intro"); walkPrompts = it.getJSONArray("prompts").strs(); walkEnd = it.getString("end") }
+        cold = raw.getJSONObject("COLD").strMap(); focus = raw.getJSONObject("FOCUS").strMap()
+        boltLevels = raw.getJSONArray("BOLT_LEVELS").arrs().map { it.getInt(0) to it.getString(1) }
+        program = raw.getJSONArray("PROGRAM").objs().map { o -> val g = o.getJSONObject("go")
+            ProgDay(o.getInt("d"), o.getString("t"), o.getString("s"), o.getString("kind"), g.optString("tab"), g.optString("sub"), g.optString("pat"), g.optString("type"), g.opt("dur")?.toString() ?: "") }
+        reviewQ = raw.getJSONArray("REVIEW_Q").strs()
+        oldMoods = raw.getJSONArray("MOODS").arrs().map { it.getString(0) }
     }
 }
 

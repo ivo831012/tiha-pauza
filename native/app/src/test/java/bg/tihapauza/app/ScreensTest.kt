@@ -11,6 +11,8 @@ import bg.tihapauza.app.data.Content
 import bg.tihapauza.app.data.Prefs
 import bg.tihapauza.app.data.Store
 import bg.tihapauza.app.ui.App
+import bg.tihapauza.app.ui.BrainUi
+import bg.tihapauza.app.ui.JournalUi
 import bg.tihapauza.app.ui.CheckinUi
 import bg.tihapauza.app.ui.DoneUi
 import bg.tihapauza.app.ui.Nav
@@ -70,7 +72,12 @@ class ScreensTest {
         Prefs.medType = "body"; Nav.open("meditate"); shot("07-meditacia")
         Nav.open("eyes"); shot("08-ochi")
         DoneUi.set(300.0, "Дишане 4-7-8"); Nav.show("done"); shot("09-gotovo")
-        Nav.open("sleep"); shot("10-skoro")
+        Nav.go(2); Nav.open("sleep"); shot("10-zaspivane")
+        val subs = listOf("stretch", "pmr", "ground", "cold", "bolt", "walk", "sounds", "focus", "brain", "program", "journal", "routines")
+        subs.forEachIndexed { i, s -> Nav.open(s); shot("12-${"%02d".format(i)}-$s") }
+        listOf("schulte", "seq", "nback", "stroop", "pairs").forEach { g -> BrainUi.game = g; Nav.open("brain"); shot("13-igra-$g") }
+        BrainUi.game = null
+        JournalUi.mode = 1; Nav.open("journal"); shot("14-vecheren")
         Prefs.palette = "warmnight"; Nav.go(0); shot("11-nachalo-noshtem")
         Nav.go(1); shot("11-praktiki-noshtem")
         Nav.open("breathe"); shot("11-dishane-noshtem")

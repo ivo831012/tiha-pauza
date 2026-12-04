@@ -82,6 +82,23 @@ object Prefs {
     var medBg by Persist("p.mbg", "")
     var medInterval by PersistB("p.mint", true)
     var medText by PersistB("p.mtxt", true)
+    /* пренесените практики */
+    var sndTimer by Persist("p.sndtimer", "0")
+    var sndVol by Persist("p.sndvol", "0.6")
+    var sleepPat by Persist("p.slpat", "478")
+    var sleepLen by Persist("p.sllen", "c4")
+    var sleepScan by PersistB("p.slscan", true)
+    var sleepSnd by Persist("p.slsnd", "")
+    var sleepMin by Persist("p.slmin", "20")
+    var walkMin by Persist("p.walkmin", "10")
+    var focusMode by Persist("p.fmode", "0")
+    var nbackN by Persist("p.nb", "2")
+    /* напомняния */
+    var daily by PersistB("p.daily", false)
+    var dailyAt by Persist("p.dailyat", "08:00")
+    var eyesRem by PersistB("p.eyesrem", false)
+    var eyesFrom by Persist("p.eyesfrom", "9")
+    var eyesTo by Persist("p.eyesto", "18")
 }
 
 class Persist(private val key: String, private val def: String) {
