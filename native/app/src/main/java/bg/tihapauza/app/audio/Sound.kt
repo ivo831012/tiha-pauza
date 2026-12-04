@@ -45,7 +45,9 @@ object Sound {
         }
         play(s)
     }
-    fun tone(freq: Double, dur: Double = 0.5, vol: Double = 0.06) {
+    /** Тон при смяна на фазата. Без глас е по-силен, за да се чува ясно. */
+    fun tone(freq: Double, dur: Double = 0.5, vol0: Double = 0.06) {
+        val vol = if (bg.tihapauza.app.data.Prefs.voiceOn) vol0 else (vol0 * 3.2).coerceAtMost(.2)
         val n = (RATE * dur).toInt(); val s = ShortArray(n)
         for (i in 0 until n) { val t = i.toDouble() / RATE; val env = (t / 0.05).coerceAtMost(1.0) * exp(-t * 5 / dur)
             s[i] = (sin(2 * PI * freq * t) * env * vol * 32767).toInt().toShort() }

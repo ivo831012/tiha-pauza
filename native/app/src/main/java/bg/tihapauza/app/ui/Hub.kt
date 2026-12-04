@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import bg.tihapauza.app.data.Content
 import bg.tihapauza.app.data.Prefs
 
-private val CATS = listOf("Дишане", "Медитация", "Сън", "Очи и тяло", "Мозък")
+private val CATS = listOf("Дишане", "Медитация", "Сън", "Очи и тяло", "Ум и ден")
 
 private data class Item(val icon: ImageVector, val title: String, val sub: String, val soon: Boolean = false, val go: () -> Unit)
 
@@ -47,7 +47,7 @@ private fun items(cat: Int): List<Item> = when (cat) {
         val name = LONG[x.name] ?: x.name.let { if (it.first().isDigit()) "Дишане $it" else it }
         val ph = x.phases.joinToString("-") { s -> if (s.sec % 1.0 == 0.0) s.sec.toInt().toString() else s.sec.toString().replace('.', ',') }
         Item(if (x.special) Fg.flame else Fg.wind, name, if (x.special) x.tag else "${x.tag} · $ph", go = breath(x.id))
-    }
+    } + Item(Ic.lungs, "Тест за задържане на дъха", "BOLT · веднъж седмично", true, soon("bolt"))
     1 -> Content.meditations.map { m -> Item(if (m.id == "silence") Fg.moon else Fg.headphones, m.name, m.desc.substringBefore('.'), go = med(m.id)) }
     2 -> listOf(
         Item(Fg.wind, "Дишане 4-7-8", "Успокоява за сън · 5 мин", go = breath("478", "5")),
@@ -64,7 +64,10 @@ private fun items(cat: Int): List<Item> = when (cat) {
         Item(Ic.snow, "Студен душ", "От 15 секунди до 2 минути", true, soon("cold")))
     else -> listOf(
         Item(Ic.brain, "Памет и внимание", "5 кратки игри", true, soon("brain")),
-        Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", true, soon("focus")))
+        Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", true, soon("focus")),
+        Item(Ic.calendar, "7 дни за начало", "По една практика на ден", true, soon("program")),
+        Item(Ic.journal, "Три добри неща", "И кратък вечерен преглед", true, soon("journal")),
+        Item(Ic.bell, "Рутини и напомняния", "В избрани дни и час", true, soon("routines")))
 }
 
 private val LONG = mapOf("Квадратно" to "Квадратно дишане", "Кохерентно" to "Кохерентно дишане", "Будно" to "Будно дишане", "Въздишка" to "Физиологична въздишка")

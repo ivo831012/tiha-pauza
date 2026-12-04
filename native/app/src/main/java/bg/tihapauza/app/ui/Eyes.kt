@@ -137,7 +137,7 @@ private fun startEyes() {
     }) {
         for ((i, s) in Content.eyes.withIndex()) {
             EyeUi.step = i; EyeUi.dir = ""; EyeUi.cue = s.name; EyeUi.text = s.say
-            if (i > 0) Sound.bell(660.0, 1.4, .12)
+            if (i > 0) Sound.bell(660.0, 1.4, if (Prefs.voiceOn) .12 else .3)
             val skip = CompletableDeferred<Unit>(); EyeUi.skip = skip
             val intro = launch { if (Prefs.voiceOn) { Voice.say(listOf(s.name + ".", s.say)); delay(300) } else delay(4500) }
             val skipped = withTimeoutOrNull(60_000) { kotlinx.coroutines.selects.select<Boolean> { intro.onJoin { false }; skip.onAwait { true } } } ?: false
