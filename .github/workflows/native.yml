@@ -85,11 +85,12 @@ jobs:
         continue-on-error: true
         run: gradle -p native testDebugUnitTest --no-daemon --tests "bg.tihapauza.app.ScreensTest"
 
-      - uses: actions/upload-artifact@v4
+      - name: Снимките в клон ci-shots
         if: always()
-        with:
-          name: shots
-          path: |
-            native/app/build/shots
-            native/app/build/reports/tests
-          if-no-files-found: ignore
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/s && cp -r native/app/build/shots/. /tmp/s/ 2>/dev/null || true
+          cp -r native/app/build/test-results/testDebugUnitTest/. /tmp/s/ 2>/dev/null || true
+          cd /tmp/s && git init -q && git checkout -q -b ci-shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "снимки ${{ github.run_number }}" && \
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots

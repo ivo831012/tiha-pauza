@@ -1,10 +1,11 @@
 package bg.tihapauza.app
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.robolectric.Shadows.shadowOf
 import androidx.test.core.app.ApplicationProvider
 import bg.tihapauza.app.data.Content
 import bg.tihapauza.app.data.Prefs
@@ -30,7 +31,7 @@ import java.time.LocalDate
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
 class ScreensTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun seed() {
         val c = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -46,8 +47,10 @@ class ScreensTest {
     }
 
     private fun shot(name: String) {
-        rule.mainClock.advanceTimeBy(2500)
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        repeat(25) { rule.mainClock.advanceTimeBy(100); shadowOf(Looper.getMainLooper()).idle() }
+        val v = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawColor(android.graphics.Color.WHITE); v.draw(Canvas(bmp))
         val dir = File("build/shots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
