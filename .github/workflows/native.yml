@@ -8,6 +8,11 @@ on:
     branches: [kotlin]
     paths: ['native/**', '.github/workflows/native.yml']
   workflow_dispatch:
+    inputs:
+      final:
+        description: 'Крайна версия (заменя старото приложение)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -53,21 +58,42 @@ jobs:
       - name: Версия
         run: |
           echo "VERSION_CODE=$((1000 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=7.0-β${{ github.run_number }}" >> "$GITHUB_ENV"
+          if [ "${{ inputs.final }}" = "true" ]; then
+            echo "PREVIEW=0" >> "$GITHUB_ENV"; echo "FINAL=1" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=7.0.${{ github.run_number }}" >> "$GITHUB_ENV"; echo "TAG=v7.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+          else
+            echo "PREVIEW=1" >> "$GITHUB_ENV"; echo "FINAL=0" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=7.0-β${{ github.run_number }}" >> "$GITHUB_ENV"; echo "TAG=kotlin-preview" >> "$GITHUB_ENV"
+          fi
 
       - name: Строене на APK
         env:
-          PREVIEW: "1"
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle -p native assembleRelease --no-daemon --stacktrace
           cp native/app/build/outputs/apk/release/app-release.apk tiha-pauza.apk
-          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" --arg notes "$(git log -1 --pretty=%s)" '{code:$code, name:$name, notes:$notes}' > version.json
+          # native/web/tag – за старото приложение, което така разбира, че има нов APK
+          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" --arg tag "$TAG" --arg notes "$(git log -1 --pretty=%s)" '{code:$code, name:$name, tag:$tag, native:7, web:0, notes:$notes}' > version.json
           cat version.json
 
       - uses: softprops/action-gh-release@v2
+        if: env.FINAL == '1'
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Тиха пауза ${{ env.VERSION_NAME }}
+          make_latest: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            Новата Тиха пауза: изцяло нова, бърза нативна версия с нов дизайн.
+            Свали **tiha-pauza.apk** на телефона и го отвори. Инсталира се върху старата версия и пренася дневника, настройките и статистиката.
+          files: |
+            tiha-pauza.apk
+            version.json
+
+      - uses: softprops/action-gh-release@v2
+        if: env.FINAL != '1'
         with:
           tag_name: kotlin-preview
           name: Тиха пауза β (нативна, пробна)
