@@ -7,7 +7,10 @@ const ROOT = 'native/app/src/main';
 const OUT = `${ROOT}/assets/voices/kalina`;
 const STAMP = 'native/voices-kalina.json';      // какво е записано и с какви настройки
 const VOICE = 'bg-BG-KalinaNeural', RATE = process.env.RATE || '-8%';
-const fixes = existsSync('voices.fixes.json') ? JSON.parse(readFileSync('voices.fixes.json', 'utf8')) : {};
+// поправки: цялото изречение → как да се прочете (цифри с думи и т.н.)
+const fixes = existsSync('native/voice-fixes.json') ? JSON.parse(readFileSync('native/voice-fixes.json', 'utf8')) : {};
+// „най-ясно“ се слива – казва се „най ясно“
+const speak = t => (fixes[t] || t).replace(/(?<![а-яА-Я])([Нн]ай)-/g, '$1 ');
 
 export function key(text) {
   let h = 0x811c9dc5;
@@ -21,7 +24,9 @@ const c = JSON.parse(readFileSync(`${ROOT}/assets/content.json`, 'utf8'));
 const set = new Set();
 const add = t => { t = (t || '').trim(); if (t && t.length < 600 && /[а-яА-Я]/.test(t)) set.add(t); };
 const walk = x => typeof x === 'string' ? add(x) : Array.isArray(x) ? x.forEach(walk) : x && typeof x === 'object' ? Object.values(x).forEach(walk) : 0;
-for (const [k, v] of Object.entries(c)) if (!SKIP.has(k)) walk(k === 'PATTERNS' ? [] : v);
+// описанията (desc) само се четат на екрана
+const noDesc = x => Array.isArray(x) ? x.map(noDesc) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'desc').map(([k, v]) => [k, noDesc(v)])) : x;
+for (const [k, v] of Object.entries(c)) if (!SKIP.has(k)) walk(k === 'PATTERNS' ? [] : noDesc(v));
 // имената се казват с точка („Врат.“, „Вдишай.“)
 for (const t of [...set]) if (t.length <= 40 && !/[.!?…:]$/.test(t)) set.add(t + '.');
 for (const t of Object.values(c.PHASE || {})) { add(t); add(t + '.'); }
@@ -84,7 +89,7 @@ mkdirSync(OUT, { recursive: true });
 const stamp = existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, 'utf8')) : {};
 const next = {}; let made = 0, failed = 0;
 for (const text of [...set].sort()) {
-  const k = key(text), spoken = fixes[text] || text, want = `${stressed(spoken)}|${RATE}`, file = `${OUT}/${k}.mp3`;
+  const k = key(text), spoken = speak(text), want = `${stressed(spoken)}|${RATE}`, file = `${OUT}/${k}.mp3`;
   if (stamp[k] === want && existsSync(file)) { next[k] = want; continue; }
   if (failed > 5) continue;
   try { writeFileSync(file, await tts(spoken)); next[k] = want; made++; }
