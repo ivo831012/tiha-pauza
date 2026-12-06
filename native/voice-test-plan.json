@@ -1,0 +1,15 @@
+[
+ {"t": "ЗатворИ очи.", "v": {
+   "1": "<phoneme alphabet=\"ipa\" ph=\"zatvoˈri\">Затвори</phoneme> очи.",
+   "2": "<phoneme alphabet=\"ipa\" ph=\"zɐtvoˈri\">Затвори</phoneme> очи."}},
+ {"t": "Само го отбележИ.", "v": {
+   "1": "Само го <phoneme alphabet=\"ipa\" ph=\"otbɛlɛˈʒi\">отбележи</phoneme>.",
+   "2": "Само го <phoneme alphabet=\"ipa\" ph=\"otbɛlɛˈʐi\">отбележи</phoneme>.",
+   "3": "Само го <phoneme alphabet=\"ipa\" ph=\"otbeleˈʒi\">отбележи</phoneme>."}},
+ {"t": "ОставИ ги да натежАт.", "v": {
+   "1": "<phoneme alphabet=\"ipa\" ph=\"ostaˈvi\">Остави</phoneme> ги да <phoneme alphabet=\"ipa\" ph=\"natɛˈʒat\">натежат</phoneme>.",
+   "2": "<phoneme alphabet=\"ipa\" ph=\"ostaˈvi\">Остави</phoneme> ги да <phoneme alphabet=\"ipa\" ph=\"natɛˈʐat\">натежат</phoneme>."}},
+ {"t": "НасочИ вниманието към гърбА.", "v": {
+   "1": "<phoneme alphabet=\"ipa\" ph=\"nasoˈt͡ʃi\">Насочи</phoneme> вниманието към <phoneme alphabet=\"ipa\" ph=\"gɤrˈba\">гърба</phoneme>.",
+   "2": "<phoneme alphabet=\"ipa\" ph=\"nasoˈtʃi\">Насочи</phoneme> вниманието към <phoneme alphabet=\"ipa\" ph=\"gərˈba\">гърба</phoneme>."}}
+]

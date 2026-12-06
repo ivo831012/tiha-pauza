@@ -52,10 +52,10 @@ function stressed(text, mode = MODE) {
   return out;
 }
 const xml = s => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[ch]));
-async function tts(text, mode) {
+async function tts(text, mode, raw) {
   const k = process.env.AZURE_SPEECH_KEY, region = process.env.AZURE_SPEECH_REGION || 'westeurope';
   if (!k) throw new Error('нужен е AZURE_SPEECH_KEY');
-  const ssml = `<speak version="1.0" xml:lang="bg-BG"><voice name="${VOICE}"><prosody rate="${RATE}">${stressed(text, mode)}</prosody></voice></speak>`;
+  const ssml = `<speak version="1.0" xml:lang="bg-BG"><voice name="${VOICE}"><prosody rate="${RATE}">${raw ?? stressed(text, mode)}</prosody></voice></speak>`;
   for (let i = 0; ; i++) {
     const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
       method: 'POST', body: ssml,
@@ -68,13 +68,15 @@ async function tts(text, mode) {
 }
 
 if (process.env.SAMPLES) {
+  // проба: native/voice-test-plan.json = [{ t: "изречение", v: { "1": "SSML", ... } }]
   const dir = 'native/voice-tests'; mkdirSync(dir, { recursive: true });
-  const S = ['Седни удобно и затвори очи.', 'Прасците и коленете. Има ли напрежение? Само го отбележи.', 'Бедрата и таза. Остави ги да натежат.', 'Стисни юмруци и стегни бицепсите.'];
-  for (const [i, t] of S.entries()) for (const m of ['none', 'acute', 'ipa']) {
-    try { writeFileSync(`${dir}/${i + 1}-${m}.mp3`, await tts(t, m)); console.log('✓', i + 1, m); }
-    catch (e) { console.error('✗', i + 1, m, e.message); }
+  for (const f of readdirSync(dir)) unlinkSync(`${dir}/${f}`);
+  const plan = JSON.parse(readFileSync('native/voice-test-plan.json', 'utf8'));
+  for (const [i, p] of plan.entries()) for (const [k, ssml] of Object.entries(p.v)) {
+    try { writeFileSync(`${dir}/${i + 1}-${k}.mp3`, await tts('', null, ssml)); console.log('✓', i + 1, k); }
+    catch (e) { console.error('✗', i + 1, k, e.message); }
   }
-  writeFileSync(`${dir}/list.json`, JSON.stringify(S));
+  writeFileSync(`${dir}/list.json`, JSON.stringify(plan));
   process.exit(0);
 }
 if (process.env.DRY) { console.log(set.size, [...set].join('').length); [...set].slice(0, 400).forEach(t => console.log(' ', t.slice(0, 70))); process.exit(0); }
