@@ -13,6 +13,10 @@ on:
         description: 'Крайна версия (заменя старото приложение)'
         type: boolean
         default: false
+      voice:
+        description: 'Запиши наново гласа на Калина (Azure)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +30,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Глас Калина (запис с Azure)
+        if: inputs.voice
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+        run: |
+          node scripts/native-voices.mjs
+          git add native/app/src/main/assets/voices native/voices-kalina.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Глас Калина: нов запис"
+            git push
+          fi
 
       - uses: actions/setup-java@v4
         with:
