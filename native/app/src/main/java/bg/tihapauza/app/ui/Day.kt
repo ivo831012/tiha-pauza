@@ -101,7 +101,7 @@ object Focus {
         job?.cancel()
         job = Session.scope.launch {
             while (System.currentTimeMillis() < endAt) delay(500)
-            if (ph == "work") { cycles++; Store.logSession(w * 60.0); Sound.bell(528.0, 3.0); launch { Voice.say(Content.focus["breakStart"] ?: "") }; start(c, "break") }
+            if (ph == "work") { cycles++; Store.logSession(w * 60.0, "focus"); Sound.bell(528.0, 3.0); launch { Voice.say(Content.focus["breakStart"] ?: "") }; start(c, "break") }
             else { Sound.bell(660.0, 2.0); launch { Voice.say(Content.focus["workStart"] ?: "") }; start(c, "work") }
         }
     }
@@ -214,7 +214,7 @@ fun ColumnScope.JournalScreen() {
             if (gs.isEmpty() && k.isBlank() && mood == null) { Nav.say("Напиши поне едно нещо или избери настроение"); return@Btn }
             val l = Store.arr("tp.journal"); val n = JSONArray().put(JSONObject().put("t", System.currentTimeMillis()).put("m", mood ?: JSONObject.NULL).put("g", JSONArray(gs)).put("k", k.trim()))
             for (i in 0 until minOf(l.length(), 500)) n.put(l.get(i))
-            Store.putArr("tp.journal", n); Store.logSession(60.0); Stats.bump()
+            Store.putArr("tp.journal", n); Store.logSession(60.0, "journal"); Stats.bump()
             g[0] = ""; g[1] = ""; g[2] = ""; k = ""; mood = null; Nav.say("Записано")
         }
     } else {
@@ -225,7 +225,7 @@ fun ColumnScope.JournalScreen() {
             if (r.all { it.isBlank() }) { Nav.say("Напиши поне един отговор"); return@Btn }
             val l = Store.arr("tp.journal"); val n = JSONArray().put(JSONObject().put("t", System.currentTimeMillis()).put("m", JSONObject.NULL).put("g", JSONArray()).put("k", "").put("r", JSONArray(r.map { it.trim() })))
             for (i in 0 until minOf(l.length(), 500)) n.put(l.get(i))
-            Store.putArr("tp.journal", n); Store.logSession(60.0); Stats.bump()
+            Store.putArr("tp.journal", n); Store.logSession(60.0, "journal"); Stats.bump()
             r[0] = ""; r[1] = ""; r[2] = ""; JournalUi.mode = 0; Nav.say("Записано. Лека нощ.")
         }
     }

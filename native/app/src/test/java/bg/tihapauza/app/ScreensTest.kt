@@ -46,6 +46,13 @@ class ScreensTest {
         }
         Store.putObj("tp.log", log); Store.putArr("tp.mood2", moods)
         Prefs.name = "Иво"
+        // градинката: 6 дни назад с различни листенца
+        val ev = JSONArray(); val kinds = listOf("breathe", "eyes", "medit", "stretch", "walk", "sleep")
+        for (d in 6 downTo 1) for ((j, k) in kinds.take(if (d % 2 == 0) 3 else 2 + (d % 3)).withIndex()) {
+            val t = System.currentTimeMillis() - d * 86_400_000L + j * 3_600_000L
+            ev.put(JSONArray().put(t).put(k).put(240).put(1))
+        }
+        Store.putObj("tp.garden", JSONObject().put("ev", ev).put("drops", 262).put("badges", JSONObject().put("first", now.minusDays(6).toString()).put("bloom1", now.minusDays(4).toString()).put("early", now.minusDays(3).toString())))
     }
 
     private fun shot(name: String) {
@@ -71,7 +78,10 @@ class ScreensTest {
         Prefs.breathPat = "wimhof"; Nav.open("breathe"); shot("06-wimhof")
         Prefs.medType = "body"; Nav.open("meditate"); shot("07-meditacia")
         Nav.open("eyes"); shot("08-ochi")
+        bg.tihapauza.app.data.Garden.add("breathe", 300.0, true)
         DoneUi.set(300.0, "Дишане 4-7-8"); Nav.show("done"); shot("09-gotovo")
+        Nav.open("garden"); shot("15-gradinka")
+        for (lv in listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11)) { Store.putObj("tp.garden", Store.obj("tp.garden").put("drops", bg.tihapauza.app.data.Garden.LEVELS[lv].from)); bg.tihapauza.app.data.Stats.bump(); Nav.go(0); shot("16-nivo-%02d".format(lv)) }
         Nav.go(2); Nav.open("sleep"); shot("10-zaspivane")
         val subs = listOf("stretch", "pmr", "ground", "cold", "bolt", "walk", "sounds", "focus", "brain", "program", "journal", "routines")
         subs.forEachIndexed { i, s -> Nav.open(s); shot("12-${"%02d".format(i)}-$s") }

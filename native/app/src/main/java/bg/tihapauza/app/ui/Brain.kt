@@ -149,7 +149,7 @@ private fun Schulte() {
             Sound.tone(440.0 + next * 12, .15, .03); next++
             if (next > 25) {
                 now = System.currentTimeMillis(); val t = ((now - t0) / 100).toInt()
-                val rec = record("schulte", t.toDouble(), true); Store.logSession(t / 10.0); Sound.bell(528.0, 2.0)
+                val rec = record("schulte", t.toDouble(), true); Store.logSession(t / 10.0, "brain"); Sound.bell(528.0, 2.0)
                 Nav.say((if (rec) "Нов рекорд: " else "Време: ") + String.format(Locale("bg"), "%.1f с", t / 10.0))
             }
         }) { Text("$x", color = if (done) p.accent else p.ink, fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
@@ -185,7 +185,7 @@ private fun Simon() {
             flash(i, 200)
             if (i != seq[pos]) {
                 busy = true; over = true; Haptic.cue(); val done = level - 1
-                if (done > 0) Store.logSession(done * 6.0)
+                if (done > 0) Store.logSession(done * 6.0, "brain")
                 val rec = record("seq", done.toDouble()); msg = "Грешка"
                 Nav.say(if (rec) "Нов рекорд: ниво $done" else "Стигна до ниво $done")
                 return@Cell
@@ -235,7 +235,7 @@ private fun NBack() {
             val targets = hist.indices.count { isMatch(it) }
             val acc = maxOf(0, (100 * (hits - fa * .5) / maxOf(1, targets)).toInt())
             val rec = record("nback$n", acc.toDouble()); if (n == 2) record("nback", acc.toDouble())
-            Store.logSession(trials * 2.5); msg = "$hits от $targets · $fa излишни"
+            Store.logSession(trials * 2.5, "brain"); msg = "$hits от $targets · $fa излишни"
             Nav.say((if (rec) "Нов рекорд: " else "Точност: ") + "$acc%")
         }
     }
@@ -278,7 +278,7 @@ private fun Stroop() {
         scope.launch {
             val t0 = System.currentTimeMillis()
             while (left > 0) { delay(200); left = maxOf(0, 45 - ((System.currentTimeMillis() - t0) / 1000).toInt()) }
-            running = false; done = true; Store.logSession(45.0)
+            running = false; done = true; Store.logSession(45.0, "brain")
             val rec = record("stroop", ok.toDouble()); Nav.say((if (rec) "Нов рекорд! " else "") + "$ok верни")
         }
     }
@@ -309,7 +309,7 @@ private fun Pairs() {
             val (a, b) = up[0] to up[1]
             if (deck[a] == deck[b]) {
                 found.add(a); found.add(b); up.clear(); Sound.tone(700.0, .25, .05)
-                if (found.size == 16) { val rec = record("pairs", moves.toDouble(), true); Sound.bell(528.0, 2.0); Store.logSession((System.currentTimeMillis() - t0) / 1000.0); Nav.say(if (rec) "Нов рекорд: $moves хода" else "$moves хода") }
+                if (found.size == 16) { val rec = record("pairs", moves.toDouble(), true); Sound.bell(528.0, 2.0); Store.logSession((System.currentTimeMillis() - t0) / 1000.0, "brain"); Nav.say(if (rec) "Нов рекорд: $moves хода" else "$moves хода") }
             } else { lock = true; scope.launch { delay(800); up.clear(); lock = false } }
         }) { if (shown) Icon(icons[deck[i]], null, tint = if (i in found) p.accent else p.ink, modifier = Modifier.size(28.dp)) }
     }

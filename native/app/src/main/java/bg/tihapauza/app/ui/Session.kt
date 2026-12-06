@@ -76,7 +76,7 @@ object Session {
             var done = false
             try { done = block() } catch (_: CancellationException) { } finally {
                 val sec = (clock() - t0) / 1e9
-                Store.logSession(sec)
+                Store.logSession(sec, kind, done)
                 if (done) onDone?.invoke(kind)
                 onEnd(done, sec)
                 if (gen == my && active == kind) { active = null; paused = false; if (!ambientAlive) SessionService.stop(app) }

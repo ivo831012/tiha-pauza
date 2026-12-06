@@ -79,6 +79,7 @@ fun ColumnScope.DoneScreen() {
         Text("${minutesWord(DoneUi.minutes)} само за теб.\nТялото ти благодари.", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
         if (DoneUi.extra.isNotEmpty()) Text(DoneUi.extra, color = p.warm, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
+    GardenGain()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile(Modifier.weight(1f), "${Store.minutesOn(LocalDate.now()).roundToInt()} мин", "днес", p.warm)
         val s = Store.streak()

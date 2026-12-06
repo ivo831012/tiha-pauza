@@ -91,6 +91,7 @@ fun ColumnScope.ProgressScreen() {
         StatTile(Modifier.weight(1f), "${weekMinutes()} мин", "тази седмица", p.warm)
         StatTile(Modifier.weight(1f), "${Store.totalSessions()}", "паузи общо", p.mint)
     }
+    GardenCard()
     // дневник с благодарности и програмата
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile("Три добри неща", "Благодарности", p.tiles[3], "sit", Modifier.weight(1f), 130) { JournalUi.mode = 0; Nav.open("journal") }

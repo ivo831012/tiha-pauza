@@ -206,7 +206,7 @@ fun ColumnScope.GroundScreen() {
         if (GroundUi.t0 == 0L) GroundUi.t0 = System.currentTimeMillis()
         GroundUi.hits = emptySet(); GroundUi.step++
         if (GroundUi.step < g.size) sayAsync(Content.groundSay[GroundUi.step], g[GroundUi.step].third)
-        else { Store.logSession((System.currentTimeMillis() - GroundUi.t0) / 1000.0); Stats.bump(); Sound.bell(528.0, 3.0); sayAsync(Content.say["groundDone"] ?: "") }
+        else { Store.logSession((System.currentTimeMillis() - GroundUi.t0) / 1000.0, "ground"); Stats.bump(); Sound.bell(528.0, 3.0); sayAsync(Content.say["groundDone"] ?: "") }
     }
     AnimatedContent(st, transitionSpec = { (fadeIn() + slideInVertically { it / 6 }) togetherWith fadeOut() }, label = "g") { s ->
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

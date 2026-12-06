@@ -60,6 +60,9 @@ fun ColumnScope.HomeScreen() {
         Avatar(46.dp) { Nav.go(3) }
     }
 
+    // градинката
+    GardenCard()
+
     // как си днес
     val today = Mood.today()
     Row(Modifier.fillMaxWidth().softShadow(RoundedCornerShape(24.dp), p).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),

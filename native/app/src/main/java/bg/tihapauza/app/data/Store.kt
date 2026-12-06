@@ -25,7 +25,8 @@ object Store {
 
     /* ---------- дневник на практиките ---------- */
     fun today(): String = LocalDate.now().toString()
-    fun logSession(sec: Double) {
+    fun logSession(sec: Double, kind: String = "", done: Boolean = true) {
+        if (kind.isNotEmpty()) runCatching { Garden.add(kind, sec, done) }
         if (sec < 20) return
         val log = obj("tp.log"); val k = today()
         val d = log.optJSONObject(k) ?: JSONObject().put("s", 0).put("n", 0)
@@ -34,10 +35,8 @@ object Store {
         Stats.bump()
     }
     fun minutesOn(date: LocalDate): Double = (obj("tp.log").optJSONObject(date.toString())?.optInt("s") ?: 0) / 60.0
-    fun streak(): Int {
-        val log = obj("tp.log"); var d = LocalDate.now(); if (!log.has(d.toString())) d = d.minusDays(1)
-        var n = 0; while (log.has(d.toString())) { n++; d = d.minusDays(1) }; return n
-    }
+    /** Поредицата – с един почивен ден на седмица (виж Garden). */
+    fun streak(): Int = Garden.streak().days
     fun totalSessions(): Int { val log = obj("tp.log"); var n = 0; log.keys().forEach { n += log.optJSONObject(it)?.optInt("n") ?: 0 }; return n }
 
     /* ---------- рекорди ---------- */
@@ -65,6 +64,8 @@ object Prefs {
     var anim by Persist("p.anim2", "sphere")
     var headFont by Persist("p.headfont2", "rubik")
     var voiceOn by PersistB("p.voice", true)
+    var gardenRem by PersistB("p.gardenRem", true)
+    var gardenAt by Persist("p.gardenAt", "20:00")
     var ttsVoice by Persist("p.ttsVoice", "")
     var voiceRate by Persist("p.rate", "1.0")
     var sound by PersistB("p.sound", true)

@@ -112,7 +112,7 @@ fun App() {
                     "breathe" -> BreatheScreen(); "meditate" -> MeditateScreen(); "eyes" -> EyesScreen(); "done" -> DoneScreen()
                     "stretch" -> StretchScreen(); "pmr" -> PmrScreen(); "ground" -> GroundScreen(); "cold" -> ColdScreen(); "bolt" -> BoltScreen()
                     "walk" -> WalkScreen(); "sleep" -> SleepScreen(); "sounds" -> SoundsScreen(); "focus" -> FocusScreen(); "brain" -> BrainScreen()
-                    "program" -> ProgramScreen(); "journal" -> JournalScreen(); "routines" -> RoutinesScreen()
+                    "program" -> ProgramScreen(); "journal" -> JournalScreen(); "routines" -> RoutinesScreen(); "garden" -> GardenScreen()
                     else -> SoonScreen(k)
                 }
             }
