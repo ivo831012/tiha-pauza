@@ -1,6 +1,8 @@
 package bg.tihapauza.app.audio
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -32,7 +34,28 @@ object Voice {
     private val waiting = ConcurrentHashMap<String, () -> Unit>()
     @Volatile private var token = 0
 
+    /** Записаните изречения на Калина (Azure), в assets/voices/kalina. */
+    const val KALINA = "kalina"
+    private var app: Context? = null
+    private var clips: Set<String> = emptySet()
+    @Volatile private var player: MediaPlayer? = null
+
+    /** Ключът на изречението – същият като в scripts/native-voices.mjs (FNV-1a). */
+    fun key(text: String): String {
+        var h = 0x811c9dc5L
+        val t = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC).trim()
+        var i = 0
+        while (i < t.length) { val cp = t.codePointAt(i); h = h xor cp.toLong(); h = (h * 0x01000193L) and 0xffffffffL; i += Character.charCount(cp) }
+        return h.toString(16).padStart(8, '0')
+    }
+
     fun init(c: Context) {
+        app = c.applicationContext
+        clips = runCatching {
+            val a = org.json.JSONArray(c.assets.open("voices/kalina/index.json").bufferedReader().readText())
+            (0 until a.length()).map { a.getString(it) }.toSet()
+        }.getOrDefault(emptySet())
+        if (clips.isNotEmpty()) voices.add(kalinaItem)
         google = runCatching { c.packageManager.getPackageInfo(GOOGLE, 0); true }.getOrDefault(false)
         val listener = TextToSpeech.OnInitListener { st ->
             ready.value = st == TextToSpeech.SUCCESS
@@ -66,6 +89,7 @@ object Voice {
             if (keep.isNotEmpty()) Store.putStr("p.enKeep", keep.joinToString("|"))
         }
         voices.clear()
+        if (clips.isNotEmpty()) voices.add(kalinaItem)
         bg.forEach { v -> voices.add(VoiceItem(v.name, "bg", "BG", v.isNetworkConnectionRequired,
             if (v.isNetworkConnectionRequired) "Онлайн глас" else "Офлайн глас",
             if (v.isNetworkConnectionRequired) "Най-естествен, нужен е интернет" else "Работи и без интернет")) }
@@ -74,28 +98,54 @@ object Voice {
             if (v.isNetworkConnectionRequired) "Онлайн глас" else "Работи и без интернет")) }
     }
 
-    private fun selected(): VoiceItem? = voices.firstOrNull { it.name == Prefs.ttsVoice }
+    private val kalinaItem = VoiceItem(KALINA, "bg", "BG", false, "Калина", "Записан естествен глас, работи и без интернет")
+    private fun selected(): VoiceItem? = voices.firstOrNull { it.name == Prefs.ttsVoice } ?: voices.firstOrNull { it.name == KALINA && Prefs.ttsVoice.isEmpty() }
+    private fun kalina() = clips.isNotEmpty() && (Prefs.ttsVoice == KALINA || Prefs.ttsVoice.isEmpty())
     fun english() = selected()?.lang == "en"
 
     /** Казва изреченията едно след друго; ново извикване прекъсва старото. */
     suspend fun say(texts: List<String>, volume: Float = 1f, force: Boolean = false) {
         if (!Prefs.voiceOn && !force) return
-        val t = tts ?: return
-        if (!ready.value) return
         hush(); val my = ++token
-        val en = english()
+        val en = english(); val rec = !en && kalina()
         for (raw in texts) {
             if (my != token) return
+            if (raw.isBlank()) continue
+            if (rec && key(raw) in clips) { playClip(key(raw), volume, my); continue }
+            val t = tts ?: continue
+            if (!ready.value) continue
             val text = if (en) Content.en[raw.trim()] ?: continue else raw
-            speakOne(t, text, volume, en, my)
+            speakOne(t, text, volume, en, my, keepVoice = !rec)
         }
     }
     suspend fun say(text: String, volume: Float = 1f, force: Boolean = false) = say(listOf(text), volume, force)
 
-    private suspend fun speakOne(t: TextToSpeech, text: String, volume: Float, en: Boolean, my: Int) {
+    /** Пуска записа; връща се, когато изречението свърши (или е прекъснато). */
+    private suspend fun playClip(k: String, volume: Float, my: Int) {
+        val c = app ?: return
+        if (my != token) return
+        suspendCancellableCoroutine { cont ->
+            val done = { if (cont.isActive) cont.resume(Unit) }
+            runCatching {
+                val mp = MediaPlayer()
+                c.assets.openFd("voices/kalina/$k.mp3").use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                mp.setVolume(volume, volume)
+                mp.setOnCompletionListener { it.release(); if (player === it) player = null; done() }
+                mp.setOnErrorListener { m, _, _ -> m.release(); if (player === m) player = null; done(); true }
+                mp.prepare()
+                val r = Prefs.voiceRate.toFloatOrNull() ?: 1f
+                if (r != 1f) runCatching { mp.playbackParams = mp.playbackParams.setSpeed(r) }
+                player = mp; waiting["clip"] = done; mp.start()
+            }.onFailure { done() }
+            cont.invokeOnCancellation { waiting.remove("clip") }
+        }
+    }
+
+    private suspend fun speakOne(t: TextToSpeech, text: String, volume: Float, en: Boolean, my: Int, keepVoice: Boolean = true) {
         if (my != token) return
         t.language = if (en) Locale.US else BG
-        selected()?.let { s -> t.voices?.firstOrNull { it.name == s.name }?.let { t.voice = it } }
+        if (keepVoice) selected()?.let { s -> t.voices?.firstOrNull { it.name == s.name }?.let { t.voice = it } }
         t.setSpeechRate(Prefs.voiceRate.toFloatOrNull() ?: 1f)
         val id = UUID.randomUUID().toString()
         suspendCancellableCoroutine { cont ->
@@ -109,6 +159,7 @@ object Voice {
     fun hush() {
         token++
         tts?.stop()
+        player?.let { p -> player = null; runCatching { p.stop() }; runCatching { p.release() } }
         val w = waiting.values.toList(); waiting.clear(); w.forEach { it() }
     }
 }
