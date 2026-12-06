@@ -236,7 +236,8 @@ fun GardenCard(modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Градинката · ${Garden.LEVELS[lv].name}", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
+                    Text("Градинката", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    Text(Garden.LEVELS[lv].name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(moodLine(mood), color = p.muted, fontFamily = Body, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2)
                 }
                 DayFlower(today, Modifier.size(38.dp))
