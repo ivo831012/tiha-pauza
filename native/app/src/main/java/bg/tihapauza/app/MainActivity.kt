@@ -54,6 +54,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Практиките не текат при заключен екран или скрито приложение (без заспиването и разходката). */
+    private var pausedByStop = false
+    override fun onStop() {
+        super.onStop()
+        val a = bg.tihapauza.app.ui.Session.active
+        if (a != null && a !in setOf("sleep", "walk") && !bg.tihapauza.app.ui.Session.paused) { bg.tihapauza.app.ui.Session.togglePause(); pausedByStop = true }
+    }
+    override fun onStart() {
+        super.onStart()
+        if (pausedByStop) { pausedByStop = false; if (bg.tihapauza.app.ui.Session.paused) bg.tihapauza.app.ui.Nav.say("Практиката е на пауза. Натисни ▶, за да продължиш") }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); handleGo(intent) }
 
     /** Отваря практиката от докоснато напомняне. */

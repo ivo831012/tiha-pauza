@@ -112,8 +112,20 @@ fun ColumnScope.BreatheScreen() {
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         phases.forEachIndexed { i, ph -> Chip("${phaseName(ph.kind).substringBefore(' ')} · ${secs(ph.sec)}", running && i == BreathUi.phaseIdx) {} }
     }
-    Text(if (running) BreathUi.left else durLabel(p), color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, style = numStyle,
+    if (running) Text(BreathUi.left, color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, style = numStyle,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    else {
+        // колко да трае – винаги се вижда, преди да започнеш
+        Text(if (p.special) "Колко рунда" else "Колко време", color = pl.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (p.special) {
+            val r = listOf("2", "3", "4")
+            Segments(r.map { "$it рунда" }, r.indexOf(Prefs.whRounds)) { Prefs.whRounds = r[it] }
+        } else {
+            val d = DURS.filter { it.first != "c4" || Prefs.breathPat == "478" }
+            Segments(d.map { it.second }, d.indexOfFirst { it.first == Prefs.breathDur }) { Prefs.breathDur = d[it].first }
+        }
+    }
     // управление
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         RoundIcon(Fg.stop, desc = "Спри", enabled = running) { Session.stop() }
