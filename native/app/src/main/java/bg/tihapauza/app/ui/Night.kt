@@ -163,7 +163,7 @@ fun startSleep(skipBreath: Boolean) {
         if (!skipBreath) {
             val cl = pat.phases.sumOf { it.sec }
             val cycles = if (Prefs.sleepLen == "c4") 4 else maxOf(1, ((Prefs.sleepLen.toDoubleOrNull() ?: 3.0) * 60 / cl).roundToInt())
-            launch { Voice.say("Легни удобно и остави телефона до себе си.") }; Session.sleepFor(4000)
+            launch { Voice.say("Лягаш удобно и оставяш телефона до себе си.") }; Session.sleepFor(4000)
             for (c in 0 until cycles) {
                 for ((j, ph) in pat.phases.withIndex()) {
                     SleepUi.phase = Content.phaseName[ph.kind] ?: ""
