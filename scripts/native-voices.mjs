@@ -29,11 +29,33 @@ for (const t of Object.values(c.PHASE || {})) { add(t); add(t + '.'); }
 const src = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? src(`${d}/${e.name}`) : e.name.endsWith('.kt') ? [`${d}/${e.name}`] : []);
 for (const f of src(`${ROOT}/java`)) for (const m of readFileSync(f, 'utf8').matchAll(/Voice\.say\("([^"$\\]+)"/g)) add(m[1]);
 
+// Ударения: native/voice-stress.json – думи с главна ударена гласна („седнИ“).
+// MODE: "ipa" (произношение чрез <phoneme>) или "acute" (знак за ударение след гласната).
+const STRESS = existsSync('native/voice-stress.json') ? Object.keys(JSON.parse(readFileSync('native/voice-stress.json', 'utf8'))) : [];
+const MODE = process.env.STRESS || (existsSync('native/voice-stress-mode.txt') ? readFileSync('native/voice-stress-mode.txt', 'utf8').trim() : 'ipa');
+const IPA = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'ɛ', ж: 'ʒ', з: 'z', и: 'i', й: 'j', к: 'k', л: 'l', м: 'm', н: 'n', о: 'ɔ', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 't͡s', ч: 't͡ʃ', ш: 'ʃ', щ: 'ʃt', ъ: 'ɤ', ь: 'j', ю: 'ju', я: 'ja' };
+const VOW = 'аеиоуъюя';
+function ipa(word, at) {          // at = индекс на ударената гласна
+  let start = at; while (start > 0 && !VOW.includes(word[start - 1]) && start > at - 1) start--;
+  return [...word].map((ch, i) => (i === start ? 'ˈ' : '') + (IPA[ch] ?? ch)).join('');
+}
+const RULES = STRESS.map(w => { const at = [...w].findIndex(ch => ch !== ch.toLowerCase()); return { low: w.toLowerCase(), at }; }).filter(r => r.at >= 0);
+function stressed(text, mode = MODE) {
+  let out = xml(text);
+  for (const { low, at } of RULES) {
+    out = out.replace(new RegExp(`(?<![а-яА-Я])(${low})(?![а-яА-Я])`, 'giu'), m => {
+      if (mode === 'acute') return m.slice(0, at + 1) + '\u0301' + m.slice(at + 1);
+      if (mode === 'ipa') return `<phoneme alphabet="ipa" ph="${ipa(m.toLowerCase(), at)}">${m}</phoneme>`;
+      return m;
+    });
+  }
+  return out;
+}
 const xml = s => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[ch]));
-async function tts(text) {
+async function tts(text, mode) {
   const k = process.env.AZURE_SPEECH_KEY, region = process.env.AZURE_SPEECH_REGION || 'westeurope';
   if (!k) throw new Error('нужен е AZURE_SPEECH_KEY');
-  const ssml = `<speak version="1.0" xml:lang="bg-BG"><voice name="${VOICE}"><prosody rate="${RATE}">${xml(text)}</prosody></voice></speak>`;
+  const ssml = `<speak version="1.0" xml:lang="bg-BG"><voice name="${VOICE}"><prosody rate="${RATE}">${stressed(text, mode)}</prosody></voice></speak>`;
   for (let i = 0; ; i++) {
     const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
       method: 'POST', body: ssml,
@@ -45,12 +67,22 @@ async function tts(text) {
   }
 }
 
+if (process.env.SAMPLES) {
+  const dir = 'native/voice-tests'; mkdirSync(dir, { recursive: true });
+  const S = ['Седни удобно и затвори очи.', 'Прасците и коленете. Има ли напрежение? Само го отбележи.', 'Бедрата и таза. Остави ги да натежат.', 'Стисни юмруци и стегни бицепсите.'];
+  for (const [i, t] of S.entries()) for (const m of ['none', 'acute', 'ipa']) {
+    try { writeFileSync(`${dir}/${i + 1}-${m}.mp3`, await tts(t, m)); console.log('✓', i + 1, m); }
+    catch (e) { console.error('✗', i + 1, m, e.message); }
+  }
+  writeFileSync(`${dir}/list.json`, JSON.stringify(S));
+  process.exit(0);
+}
 if (process.env.DRY) { console.log(set.size, [...set].join('').length); [...set].slice(0, 400).forEach(t => console.log(' ', t.slice(0, 70))); process.exit(0); }
 mkdirSync(OUT, { recursive: true });
 const stamp = existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, 'utf8')) : {};
 const next = {}; let made = 0, failed = 0;
 for (const text of [...set].sort()) {
-  const k = key(text), spoken = fixes[text] || text, want = `${spoken}|${RATE}`, file = `${OUT}/${k}.mp3`;
+  const k = key(text), spoken = fixes[text] || text, want = `${stressed(spoken)}|${RATE}`, file = `${OUT}/${k}.mp3`;
   if (stamp[k] === want && existsSync(file)) { next[k] = want; continue; }
   if (failed > 5) continue;
   try { writeFileSync(file, await tts(spoken)); next[k] = want; made++; }

@@ -175,12 +175,13 @@ private fun startPmr() {
     val list = Content.pmr
     Session.start("pmr", onEnd = { done, sec -> finish(done, sec, "Мускулна релаксация", Content.pmrDone) }) {
         StepUi.eyebrow = "Начало"; StepUi.name = "Настани се удобно"; StepUi.how = Content.pmrIntro
-        launch { Voice.say(Content.pmrIntro) }; countdown(7.0, showClock = false)
+        // въведението се изговаря докрай, преди първата група
+        val intro = launch { Voice.say(Content.pmrIntro) }; countdown(7.0, showClock = false); intro.join(); Session.sleepFor(600)
         for ((i, g) in list.withIndex()) {
             val (name, how) = g
             StepUi.eyebrow = "Група ${i + 1} от ${list.size}"; StepUi.name = "$name: стегни"; StepUi.how = how
-            launch { Voice.say(listOf("$name.", how)) }; Haptic.cue()
-            Session.sleepFor(2600); countdown(5.0)
+            val say = launch { Voice.say(listOf("$name.", how)) }; Haptic.cue()
+            Session.sleepFor(2600); say.join(); countdown(5.0)
             StepUi.name = "$name: отпусни"; StepUi.how = Content.pmrRelax
             launch { Voice.say(Content.pmrRelax) }; Haptic.breath("out"); Sound.bell(392.0, 1.5, if (Prefs.voiceOn) .08 else .22)
             countdown(10.0)
