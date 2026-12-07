@@ -57,12 +57,12 @@ object MedUi {
 }
 
 private fun med() = Content.meditations.firstOrNull { it.id == Prefs.medType } ?: Content.meditations.first()
-private val TAGS = mapOf("breaths" to "за фокус", "body" to "за сън", "metta" to "за доброта", "silence" to "в тишина")
+private val TAGS = mapOf("breaths" to "за фокус", "body" to "за сън", "metta" to "за доброта", "silence" to "в тишина", "space" to "MBCT", "kind" to "по Кристин Неф", "shuffle" to "за сън")
 /** Височините на лентите от дизайна (46 ленти). */
 private val BARS = intArrayOf(10, 24, 29, 23, 14, 11, 12, 22, 35, 41, 36, 19, 22, 40, 46, 40, 26, 12, 16, 14, 13, 20, 19, 12, 29, 44, 48, 40, 22, 19, 33, 36, 29, 18, 11, 11, 20, 30, 34, 27, 10, 31, 46, 49, 30, 22)
 
 private fun promptAt(m: Meditation, el: Double, total: Double): String = when (m.id) {
-    "body" -> m.seq[minOf(m.seq.size - 1, (el / (total / m.seq.size)).toInt())]
+    "body", "space", "kind" -> m.seq[minOf(m.seq.size - 1, (el / (total / m.seq.size)).toInt())]
     "metta" -> { val g = m.groups[minOf(3, (el / (total / 4)).toInt())]; g[1 + ((el / 15).toInt() % 4)] }
     "silence" -> if (el < 20) m.prompts.first() else ""
     else -> { val k = (el / 45).toInt(); if (el.toInt() % 45 < 25) m.prompts[k % m.prompts.size] else "" }

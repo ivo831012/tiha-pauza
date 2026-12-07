@@ -59,28 +59,36 @@ object EyeUi {
     var cue by mutableStateOf("")
     var text by mutableStateOf("")
     var step by mutableStateOf(-1)
+    /** true = гимнастика по Норбеков. */
+    var nb by mutableStateOf(false)
+    val list get() = if (nb) Content.eyesNb else Content.eyes
     var skip: CompletableDeferred<Unit>? = null
 }
+private val ANIM = setOf("cw", "ccw", "blink", "inf", "infr")
 private val DIRS = mapOf("l" to (-74f to 0f), "r" to (74f to 0f), "u" to (0f to -36f), "d" to (0f to 36f), "ul" to (-62f to -30f), "ur" to (62f to -30f), "dl" to (-62f to 30f), "dr" to (62f to 30f))
 
 @Composable
 fun ColumnScope.EyesScreen() {
     val p = LocalPal.current
     val running = Session.active == "eyes"
-    TopBar("Упражнения за очите", "около 3½ минути", action = Fg.sound, actionOn = !Prefs.voiceOn) { Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush() }
+    val mins = (EyeUi.list.sumOf { it.dur } + EyeUi.list.size * 6) / 60
+    TopBar("Упражнения за очите", "около ${if (mins < 4) "3½" else "${mins.toInt()}"} минути", action = Fg.sound, actionOn = !Prefs.voiceOn) { Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush() }
     AnimatedVisibility(!running, enter = fadeIn(), exit = fadeOut()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Segments(listOf("Класически", "По Норбеков"), if (EyeUi.nb) 1 else 0) { EyeUi.nb = it == 1; EyeUi.text = ""; EyeUi.cue = "" }
             H1("Гледай в стаята, не в екрана", 26.sp, 32.sp)
-            Lede("Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.")
-            InfoLink { Nav.info("eyes") }
+            Lede(if (EyeUi.nb) "Гърбът е изправен, на лицето има лека усмивка. Гласът казва накъде да гледаш. Накрая повтаряш движенията със затворени очи."
+                else "Гласът казва накъде да гледаш, а телефонът потрепва при всяка смяна. Главата остава неподвижна, движенията са възможно най-широки.")
+            InfoLink { Nav.info(if (EyeUi.nb) "eyesnb" else "eyes") }
         }
     }
     EyeArt(EyeUi.dir, Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(1.5f).align(Alignment.CenterHorizontally))
     Text(EyeUi.cue.ifEmpty { " " }, color = p.ink, fontFamily = Display, fontWeight = FontWeight(300), fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    Text(if (running || EyeUi.text.isNotEmpty()) EyeUi.text else "${Content.eyes.size} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.",
+    Text(if (running || EyeUi.text.isNotEmpty()) EyeUi.text else if (EyeUi.nb) "${EyeUi.list.size} стъпки: посоки, диагонали, циферблат, осморка, пеперуда, затворени очи и палминг."
+        else "${Content.eyes.size} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.",
         color = p.muted, fontFamily = Body, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp))
     Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Content.eyes.indices.forEach { i ->
+        EyeUi.list.indices.forEach { i ->
             val on = i == EyeUi.step; val s by animateFloatAsState(if (on) 1.4f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "d")
             Box(Modifier.size(8.dp).scale(s).clip(CircleShape).background(if (on || i < EyeUi.step) p.accent.copy(alpha = if (on) 1f else .5f) else p.line))
         }
@@ -96,7 +104,7 @@ fun ColumnScope.EyesScreen() {
 private fun EyeArt(dir: String, modifier: Modifier) {
     val p = LocalPal.current
     var now by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(dir) { if (dir == "cw" || dir == "ccw" || dir == "blink") { val t0 = System.nanoTime(); while (true) withFrameNanos { now = it - t0 } } }
+    LaunchedEffect(dir) { if (dir in ANIM) { val t0 = System.nanoTime(); while (true) withFrameNanos { now = it - t0 } } }
     val target = DIRS[dir]?.let { Offset(it.first, it.second) } ?: Offset.Zero
     val off by animateOffsetAsState(target, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessVeryLow), label = "iris")
     val scale by animateFloatAsState(if (dir == "near") 1.18f else if (dir == "far") .86f else 1f, label = "sc")
@@ -115,8 +123,14 @@ private fun EyeArt(dir: String, modifier: Modifier) {
         val blink = dir == "blink" && (t % 1.4) > 1.26
         if (blink) { drawLine(p.muted, o(24f, 100f), o(276f, 100f), 3f * k, StrokeCap.Round); return@Canvas }
         drawPath(eye, p.surface); drawPath(eye, p.muted, style = Stroke(2f * k))
+        if (dir == "inf" || dir == "infr") {
+            val trail = Path(); for (i in 0..64) { val a = i * 2 * Math.PI / 64; val pt = o(150f + (sin(a) * 70).toFloat(), 100f + (sin(2 * a) * 26).toFloat()); if (i == 0) trail.moveTo(pt.x, pt.y) else trail.lineTo(pt.x, pt.y) }
+            drawPath(trail, p.accent.copy(alpha = .25f), style = Stroke(2f * k, cap = StrokeCap.Round))
+        }
         val c = when (dir) {
             "cw", "ccw" -> { val a = -Math.PI / 2 + (if (dir == "cw") 1 else -1) * t * 2 * Math.PI / 5; Offset((cos(a) * 64).toFloat(), (sin(a) * 32).toFloat()) }
+            // легнала осморка (лемниската), една обиколка за 6 секунди
+            "inf", "infr" -> { val a = (if (dir == "inf") 1 else -1) * t * 2 * Math.PI / 6; Offset((sin(a) * 70).toFloat(), (sin(2 * a) * 26).toFloat()) }
             else -> off
         }
         clipPath(eye) {
@@ -135,7 +149,7 @@ private fun startEyes() {
         EyeUi.cue = if (done) "Готово" else ""; EyeUi.text = if (done) "Премигай няколко пъти и се върни към работа." else ""
         if (done) { Sound.bell(528.0, 3.0); Session.scope.launch { Voice.say(Content.say["eyesDone"] ?: "") } }
     }) {
-        for ((i, s) in Content.eyes.withIndex()) {
+        for ((i, s) in EyeUi.list.withIndex()) {
             EyeUi.step = i; EyeUi.dir = ""; EyeUi.cue = s.name; EyeUi.text = s.say
             if (i > 0) Sound.bell(660.0, 1.4, if (Prefs.voiceOn) .12 else .3)
             val skip = CompletableDeferred<Unit>(); EyeUi.skip = skip

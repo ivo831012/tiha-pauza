@@ -22,6 +22,7 @@ object Content {
     lateinit var meditations: List<Meditation>
         private set
     lateinit var eyes: List<EyeEx>
+    lateinit var eyesNb: List<EyeEx>
         private set
     lateinit var stretch: List<Stretch>
         private set
@@ -88,10 +89,11 @@ object Content {
             Meditation(k, o.getString("name"), o.getString("desc"), o.getString("intro"), o.optJSONArray("prompts").strs(), o.optJSONArray("seq").strs(),
                 o.optJSONArray("groups")?.arrs()?.map { it.strs() } ?: emptyList())
         }.toList() }
-        eyes = raw.getJSONArray("EYES").objs().map { o ->
+        fun eyeList(k: String) = raw.getJSONArray(k).objs().map { o ->
             EyeEx(o.getString("id"), o.getString("n"), o.getDouble("d"), o.getString("say"),
                 o.getJSONArray("cues").arrs().map { Cue(it.getDouble(0), it.getString(1), if (it.isNull(2)) null else it.getString(2)) })
         }
+        eyes = eyeList("EYES"); eyesNb = eyeList("EYES_NB")
         stretch = raw.getJSONArray("STRETCH").objs().map { Stretch(it.getString("n"), it.getInt("d"), it.getString("how")) }
         tips = raw.getJSONArray("TIPS").strs()
         say = raw.getJSONObject("SAY").strMap()

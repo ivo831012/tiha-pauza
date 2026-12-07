@@ -131,7 +131,7 @@ private fun finish(done: Boolean, sec: Double, title: String, line: String) {
 fun ColumnScope.StretchScreen() {
     val p = LocalPal.current
     val running = Session.active == "stretch"
-    TopBar("Разтягане на бюрото", "${Content.stretch.size} движения · около 4½ мин", action = Ic.info) { Nav.info("stretch") }
+    TopBar("Разтягане на бюрото", "${Content.stretch.size} движения · около 5½ мин", action = Ic.info) { Nav.info("stretch") }
     StepCard("Врат, рамене, гръб", "Седни в предната част на стола, стъпалата на пода. Бавно и без болка.", running)
     Controls("stretch") { startStretch() }
     ListBox {

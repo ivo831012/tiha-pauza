@@ -78,6 +78,8 @@ class ScreensTest {
         Prefs.breathPat = "wimhof"; Nav.open("breathe"); shot("06-wimhof")
         Prefs.medType = "body"; Nav.open("meditate"); shot("07-meditacia")
         Nav.open("eyes"); shot("08-ochi")
+        bg.tihapauza.app.ui.EyeUi.nb = true; Nav.open("eyes"); shot("17-ochi-norbekov"); bg.tihapauza.app.ui.EyeUi.nb = false
+        for (m in listOf("space", "kind", "shuffle")) { Prefs.medType = m; Nav.open("meditate"); shot("18-med-$m") }
         bg.tihapauza.app.data.Garden.add("breathe", 300.0, true)
         DoneUi.set(300.0, "Дишане 4-7-8"); Nav.show("done"); shot("09-gotovo")
         Nav.open("garden"); shot("15-gradinka")
