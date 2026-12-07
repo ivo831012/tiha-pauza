@@ -24,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Alignment
@@ -137,7 +140,7 @@ private fun CatIcon(i: Int, col: Color, on: Boolean, modifier: Modifier) {
         when (i) {
             0 -> { // дробове, които дишат
                 val k = .82f + .18f * w
-                androidx.compose.ui.graphics.drawscope.scale(k, k, Offset(50f, 30f)) {
+                scale(k, k, Offset(50f, 30f)) {
                     drawOval(col, Offset(14f, 28f), androidx.compose.ui.geometry.Size(32f, 58f)); drawOval(col, Offset(54f, 28f), androidx.compose.ui.geometry.Size(32f, 58f))
                 }
                 drawLine(col, Offset(50f, 6f), Offset(50f, 40f), 8f, androidx.compose.ui.graphics.StrokeCap.Round)
@@ -162,7 +165,7 @@ private fun CatIcon(i: Int, col: Color, on: Boolean, modifier: Modifier) {
             }
             else -> { // слънце с въртящи се лъчи
                 drawCircle(col, 20f, Offset(50f, 50f))
-                androidx.compose.ui.graphics.drawscope.rotate(t * 360f, Offset(50f, 50f)) {
+                rotate(t * 360f, Offset(50f, 50f)) {
                     for (j in 0 until 8) { val a = j * Math.PI / 4; drawLine(col, Offset(50f + 30f * kotlin.math.cos(a).toFloat(), 50f + 30f * kotlin.math.sin(a).toFloat()), Offset(50f + 42f * kotlin.math.cos(a).toFloat(), 50f + 42f * kotlin.math.sin(a).toFloat()), 8f, androidx.compose.ui.graphics.StrokeCap.Round) }
                 }
             }
