@@ -112,11 +112,6 @@ fun ColumnScope.BreatheScreen() {
             BigTimer(BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, size = (big.value * .78f).sp)
         }
     }
-    // фази
-    val phases = if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases
-    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        phases.forEachIndexed { i, ph -> Chip("${phaseName(ph.kind).substringBefore(' ')} · ${secs(ph.sec)}", running && i == BreathUi.phaseIdx) {} }
-    }
     if (running) Text(BreathUi.left, color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, style = numStyle,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     else {
