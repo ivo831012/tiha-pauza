@@ -28,7 +28,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 
-val ANIMS = listOf("sphere" to ("Сфера" to "Дишаща сфера с прогрес"), "flower" to ("Цвете" to "Венчелистчета, които се разтварят"), "shape" to ("Форма" to "Светлина обикаля фигура"),
+val ANIMS = listOf("lungs" to ("Дробове" to "Дробовете се пълнят и изпразват"), "nose" to ("Нос и уста" to "Как влиза и излиза въздухът"), "sphere" to ("Сфера" to "Дишаща сфера с прогрес"), "flower" to ("Цвете" to "Венчелистчета, които се разтварят"), "shape" to ("Форма" to "Светлина обикаля фигура"),
     "wave" to ("Вълна" to "Мека вълна се надига и спада"), "blob" to ("Жива капка" to "Течна форма, която се издува"))
 
 fun ease(x: Double) = if (x < .5) 2 * x * x else 1 - (-2 * x + 2).pow(2) / 2
@@ -67,7 +67,10 @@ fun BreathCanvas(kind: String, state: BreathState?, modifier: Modifier = Modifie
         val (b, i, f) = if (demo || state == null) demoFn(now) else { val (bv, fv) = state.value(Session.clock()); Triple(bv, state.i, fv) }
         val running = demo || state?.running == true
         val phases = state?.phases ?: listOf(Phase("in", 4.0), Phase("hold", 4.0), Phase("out", 4.0), Phase("hold", 4.0))
+        val ph = when { demo || state == null -> listOf("in", "hold", "out", "hold").getOrElse(i) { "" }; state.running -> phases.getOrNull(i)?.kind ?: ""; else -> "" }
         when (kind) {
+            "lungs" -> lungsArt(p, b.toFloat(), ph, t.toFloat())
+            "nose" -> noseArt(p, ph, t.toFloat())
             "sphere" -> sphereMini(p, b)
             "shape" -> shape(p, b, i, f, phases.size, running)
             "wave" -> wave(p, b, t)

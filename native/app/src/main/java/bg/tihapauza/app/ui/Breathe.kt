@@ -105,7 +105,12 @@ fun ColumnScope.BreatheScreen() {
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(tapMod), contentAlignment = Alignment.Center) {
         val s = minOf(maxWidth, maxHeight, 372.dp)
         if (Prefs.anim == "sphere") BreathSphere(b, BreathUi.progress, BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, if (BreathUi.waitingTap) "докосни" else "секунди", Modifier.size(s))
-        else BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.size(s))
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // картината и под нея голям таймер
+            val big = minOf(maxHeight * .24f, 96.dp)
+            BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.size(minOf(s, maxHeight - big)))
+            BigTimer(BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, size = (big.value * .78f).sp)
+        }
     }
     // фази
     val phases = if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases
@@ -157,6 +162,8 @@ private fun ColumnScope.BreathSheet() {
         Eyebrow("Продължителност")
         ChipRow { DURS.filter { it.first != "c4" || Prefs.breathPat == "478" }.forEach { (k, l) -> Chip(l, Prefs.breathDur == k) { Prefs.breathDur = k } } }
     }
+    Eyebrow("Картина")
+    ChipRow { ANIMS.forEach { (id, nd) -> Chip(nd.first, Prefs.anim == id) { Prefs.anim = id } } }
     if (!pattern().special) ListBox { SwitchRow("Заспиване след дишането", "Гласът отпуска тялото, екранът изгасва сам", Prefs.sleepAfter) { Prefs.sleepAfter = it } }
     InfoLink { Nav.info(pattern().id) }
     Note("Ако ти се завие свят, върни се към нормално дишане. При бременност, високо кръвно или сърдечни проблеми избягвай дългите задържания.")

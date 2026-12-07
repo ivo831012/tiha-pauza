@@ -152,9 +152,8 @@ private fun Cover(m: Meditation, total: Double, running: Boolean, modifier: Modi
             drawRect(Brush.linearGradient(.14f to from, .86f to to, start = Offset(size.width * .18f, 0f), end = Offset(size.width * .82f, size.height)))
             drawCircle(Brush.radialGradient(listOf(Color(0xFFF6E3CC).copy(alpha = .55f), Color.Transparent), Offset(320 * u, 250 * u), 190 * u), 190 * u, Offset(320 * u, 250 * u))
             drawCircle(Brush.radialGradient(listOf(Color(0xFF6E9C8E).copy(alpha = .5f), Color.Transparent), Offset(60 * u, 40 * u), 170 * u), 170 * u, Offset(60 * u, 40 * u))
-            val mc = Offset(size.width / 2, size.height * .46f); val r = minOf(59 * u, size.height * .24f) * (if (running) pulse.value else 1f)
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .45f), Color.Transparent), mc, r * 1.9f), r * 1.9f, mc)
-            drawCircle(Brush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EEE4), 1f to Color(0xFFCFE3DB), center = Offset(mc.x - r * .15f, mc.y - r * .2f), radius = r * 1.1f), r, mc)
+            // седнал човек, който диша бавно
+            meditatorArt(if (running) (pulse.value - .96f) / .08f else .4f)
             listOf(Triple(42f, 42f, 2f), Triple(81.5f, 97.5f, 1.5f), Triple(302.5f, 54.5f, 2.5f), Triple(331.5f, 121.5f, 1.5f), Triple(261.5f, 31.5f, 1.5f), Triple(61.5f, 201.5f, 1.5f)).forEach { (x, y, rr) ->
                 drawCircle(Color.White.copy(alpha = .85f), rr * u, Offset(x * u, y * u))
             }

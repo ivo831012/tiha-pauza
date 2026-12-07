@@ -61,6 +61,8 @@ object EyeUi {
     var step by mutableStateOf(-1)
     /** true = гимнастика по Норбеков. */
     var nb by mutableStateOf(false)
+    var palm by mutableStateOf(false)
+    var left by mutableStateOf("")
     val list get() = if (nb) Content.eyesNb else Content.eyes
     var skip: CompletableDeferred<Unit>? = null
 }
@@ -82,7 +84,8 @@ fun ColumnScope.EyesScreen() {
             InfoLink { Nav.info(if (EyeUi.nb) "eyesnb" else "eyes") }
         }
     }
-    EyeArt(EyeUi.dir, Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(1.5f).align(Alignment.CenterHorizontally))
+    EyeArt(EyeUi.dir, Modifier.widthIn(max = 300.dp).fillMaxWidth(.78f).aspectRatio(1.1f).align(Alignment.CenterHorizontally))
+    if (running) BigTimer(EyeUi.left.ifEmpty { " " }, size = 56.sp)
     Text(EyeUi.cue.ifEmpty { " " }, color = p.ink, fontFamily = Display, fontWeight = FontWeight(300), fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Text(if (running || EyeUi.text.isNotEmpty()) EyeUi.text else if (EyeUi.nb) "${EyeUi.list.size} стъпки: посоки, диагонали, циферблат, осморка, пеперуда, затворени очи и палминг."
         else "${Content.eyes.size} упражнения: мигане, посоки, кръгове, близо–далеч, поглед надалеч и палминг.",
@@ -102,55 +105,33 @@ fun ColumnScope.EyesScreen() {
 
 @Composable
 private fun EyeArt(dir: String, modifier: Modifier) {
-    val p = LocalPal.current
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(dir) { if (dir in ANIM) { val t0 = System.nanoTime(); while (true) withFrameNanos { now = it - t0 } } }
-    val target = DIRS[dir]?.let { Offset(it.first, it.second) } ?: Offset.Zero
+    val target = DIRS[dir]?.let { Offset(it.first / 74f, it.second / 36f) } ?: Offset.Zero
     val off by animateOffsetAsState(target, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessVeryLow), label = "iris")
-    val scale by animateFloatAsState(if (dir == "near") 1.18f else if (dir == "far") .86f else 1f, label = "sc")
-    val closed = dir == "closed"
+    val cross by animateFloatAsState(if (dir == "near") 1f else 0f, label = "x")
+    val pupil by animateFloatAsState(if (dir == "far") .7f else 1f, label = "p")
     Canvas(modifier) {
-        val k = size.width / 300f
-        fun o(x: Float, y: Float) = Offset(x * k, y * k)
-        val eye = Path().apply { moveTo(24 * k, 100 * k); quadraticTo(150 * k, 6 * k, 276 * k, 100 * k); quadraticTo(150 * k, 194 * k, 24 * k, 100 * k); close() }
-        if (closed) {
-            val lid = Path().apply { moveTo(24 * k, 100 * k); quadraticTo(150 * k, 158 * k, 276 * k, 100 * k) }
-            drawPath(lid, p.muted, style = Stroke(2.5f * k, cap = StrokeCap.Round))
-            listOf(o(80f, 128f) to o(70f, 144f), o(150f, 140f) to o(150f, 158f), o(220f, 128f) to o(230f, 144f)).forEach { (a, b) -> drawLine(p.muted, a, b, 2.5f * k, StrokeCap.Round) }
-            return@Canvas
-        }
         val t = now / 1e9
-        val blink = dir == "blink" && (t % 1.4) > 1.26
-        if (blink) { drawLine(p.muted, o(24f, 100f), o(276f, 100f), 3f * k, StrokeCap.Round); return@Canvas }
-        drawPath(eye, p.surface); drawPath(eye, p.muted, style = Stroke(2f * k))
-        if (dir == "inf" || dir == "infr") {
-            val trail = Path(); for (i in 0..64) { val a = i * 2 * Math.PI / 64; val pt = o(150f + (sin(a) * 70).toFloat(), 100f + (sin(2 * a) * 26).toFloat()); if (i == 0) trail.moveTo(pt.x, pt.y) else trail.lineTo(pt.x, pt.y) }
-            drawPath(trail, p.accent.copy(alpha = .25f), style = Stroke(2f * k, cap = StrokeCap.Round))
-        }
+        val blink = dir == "blink" && (t % 1.4) > 1.2
         val c = when (dir) {
-            "cw", "ccw" -> { val a = -Math.PI / 2 + (if (dir == "cw") 1 else -1) * t * 2 * Math.PI / 5; Offset((cos(a) * 64).toFloat(), (sin(a) * 32).toFloat()) }
-            // легнала осморка (лемниската), една обиколка за 6 секунди
-            "inf", "infr" -> { val a = (if (dir == "inf") 1 else -1) * t * 2 * Math.PI / 6; Offset((sin(a) * 70).toFloat(), (sin(2 * a) * 26).toFloat()) }
+            "cw", "ccw" -> { val a = -Math.PI / 2 + (if (dir == "cw") 1 else -1) * t * 2 * Math.PI / 5; Offset(cos(a).toFloat(), sin(a).toFloat()) }
+            // легнала осморка, една обиколка за 6 секунди
+            "inf", "infr" -> { val a = (if (dir == "inf") 1 else -1) * t * 2 * Math.PI / 6; Offset(sin(a).toFloat(), (sin(2 * a) * .8).toFloat()) }
             else -> off
         }
-        clipPath(eye) {
-            val ctr = o(150f + c.x, 100f + c.y)
-            drawCircle(p.accent, 44 * k * scale, ctr); drawCircle(p.bg, 19 * k * scale, ctr)
-            drawCircle(p.accent2, 6 * k, Offset(ctr.x - 13 * k, ctr.y - 13 * k))
-        }
-        if (dir == "far") { val r = (70 + 40 * ((t % 2.6) / 2.6)).toFloat(); drawCircle(p.accent.copy(alpha = (.6f * (1 - ((t % 2.6) / 2.6))).toFloat()), r * k, o(150f, 100f), style = Stroke(1.5f * k)) }
+        faceArt(c.x, c.y, dir == "closed" || blink, EyeUi.nb, EyeUi.palm, cross, pupil)
     }
-    if (dir == "far") LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) withFrameNanos { now = it - t0 } }
 }
 
 private fun startEyes() {
     Session.start("eyes", onEnd = { done, _ ->
-        EyeUi.dir = ""; EyeUi.step = -1; EyeUi.skip = null
+        EyeUi.dir = ""; EyeUi.step = -1; EyeUi.skip = null; EyeUi.palm = false; EyeUi.left = ""
         EyeUi.cue = if (done) "Готово" else ""; EyeUi.text = if (done) "Премигай няколко пъти и се върни към работа." else ""
         if (done) { Sound.bell(528.0, 3.0); Session.scope.launch { Voice.say(Content.say["eyesDone"] ?: "") } }
     }) {
         for ((i, s) in EyeUi.list.withIndex()) {
-            EyeUi.step = i; EyeUi.dir = ""; EyeUi.cue = s.name; EyeUi.text = s.say
+            EyeUi.step = i; EyeUi.dir = ""; EyeUi.cue = s.name; EyeUi.text = s.say; EyeUi.palm = "palm" in s.id; EyeUi.left = ""
             if (i > 0) Sound.bell(660.0, 1.4, if (Prefs.voiceOn) .12 else .3)
             val skip = CompletableDeferred<Unit>(); EyeUi.skip = skip
             val intro = launch { if (Prefs.voiceOn) { Voice.say(listOf(s.name + ".", s.say)); delay(300) } else delay(4500) }
@@ -166,8 +147,9 @@ private fun startEyes() {
                         c.say?.let { EyeUi.cue = it; launch { Voice.say(it) } }
                     }
                 }
+                val tick = launch { val t0 = Session.clock(); while (true) { EyeUi.left = kotlin.math.ceil(s.dur - c0 - (Session.clock() - t0) / 1e9).toInt().coerceAtLeast(0).toString(); Session.sleepFor(200) } }
                 withTimeoutOrNull(((s.dur - c0) * 1000).toLong()) { skip.await() }
-                cues.cancel()
+                cues.cancel(); tick.cancel()
             }
             Voice.hush()
         }

@@ -7,6 +7,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,32 +130,89 @@ private fun finish(done: Boolean, sec: Double, title: String, line: String) {
 
 /* ---------- разтягане ---------- */
 
+private fun routine() = Content.routines.firstOrNull { it.id == Prefs.stretchProg } ?: Content.routines.first()
+private fun minsOf(r: bg.tihapauza.app.data.Routine): String { val m = (r.items.sumOf { it.dur } + r.items.size * 4) / 60.0; val w = m.toInt(); return if (m - w >= .25 && m - w < .75) "${w}½" else "${Math.round(m)}" }
+
+/** Голямата анимирана картина с пръстен за напредъка на стъпката. */
+@Composable
+fun PoseStage(poses: List<String>, colors: FigColors, progress: Float, modifier: Modifier = Modifier) {
+    val p = LocalPal.current
+    val pr by animateFloatAsState(progress, label = "ring")
+    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val st = 5.dp.toPx(); val inset = st / 2
+            drawArc(p.line, 0f, 360f, false, androidx.compose.ui.geometry.Offset(inset, inset), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = androidx.compose.ui.graphics.drawscope.Stroke(st))
+            drawArc(p.accent, -90f, 360f * pr, false, androidx.compose.ui.geometry.Offset(inset, inset), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = androidx.compose.ui.graphics.drawscope.Stroke(st, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        PoseArt(poses, colors, Modifier.fillMaxSize().padding(14.dp))
+    }
+}
+
+/** Голям таймер с шрифта за заглавия. */
+@Composable
+fun BigTimer(text: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 76.sp) {
+    val p = LocalPal.current
+    Text(text, color = p.ink, fontFamily = Display, fontWeight = FontWeight.Light, fontSize = size, lineHeight = size, style = numStyle, textAlign = TextAlign.Center, modifier = modifier.fillMaxWidth())
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColumnScope.StretchScreen() {
     val p = LocalPal.current
     val running = Session.active == "stretch"
-    TopBar("Разтягане на бюрото", "${Content.stretch.size} движения · около 5½ мин", action = Ic.info) { Nav.info("stretch") }
-    StepCard("Врат, рамене, гръб", "Седни в предната част на стола, стъпалата на пода. Бавно и без болка.", running)
-    Controls("stretch") { startStretch() }
-    ListBox {
-        Content.stretch.forEachIndexed { i, s ->
-            if (i > 0) Divider()
-            val cur = running && i == StepUi.step; val done = running && i < StepUi.step
-            Row(Modifier.fillMaxWidth().background(if (cur) p.accentSoft else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (done) "✓" else "${i + 1}", color = if (cur || done) p.accent else p.faint, fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(26.dp))
-                Text(s.name, color = if (done) p.muted else p.ink, fontFamily = Body, fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text("${s.dur} с", color = p.muted, fontFamily = Body, fontSize = 13.sp, style = numStyle)
+    val r = routine()
+    val col = figColors(r.bg, p.dark)
+    TopBar("Разтягане", "${r.items.size} движения · около ${minsOf(r)} мин", action = Ic.info) { Nav.info(if (r.id == "desk") "stretch" else r.id) }
+    if (running) {
+        val it = r.items.getOrNull(StepUi.step)
+        PoseStage(it?.poses ?: listOf("stand"), col, StepUi.progress, Modifier.widthIn(max = 320.dp).fillMaxWidth(.82f).align(Alignment.CenterHorizontally))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Eyebrow(StepUi.eyebrow, p.accent)
+            Text(StepUi.name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center)
+            BigTimer(StepUi.clock.ifEmpty { " " })
+            Text(StepUi.how, color = p.muted, fontFamily = Body, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+        }
+        Controls("stretch") { startStretch() }
+    } else {
+        Content.routines.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { x -> RoutineCard(x, x.id == r.id, Modifier.weight(1f)) { Prefs.stretchProg = x.id } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        Text(r.desc, color = p.muted, fontFamily = Body, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Controls("stretch") { startStretch() }
+        ListBox {
+            r.items.forEachIndexed { i, s ->
+                if (i > 0) Divider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PoseArt(s.poses.ifEmpty { listOf("stand") }, col, Modifier.size(46.dp), animate = false)
+                    Spacer(Modifier.width(12.dp))
+                    Text(s.name, color = p.ink, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("${s.dur} с", color = p.muted, fontFamily = Body, fontSize = 13.sp, style = numStyle)
+                }
             }
         }
     }
 }
 
+@Composable
+private fun RoutineCard(r: bg.tihapauza.app.data.Routine, sel: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPal.current; val sh = RoundedCornerShape(24.dp)
+    Column(modifier.clip(sh).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.accent else p.line, sh).press(sh, onClick = onClick).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val first = r.items.firstOrNull()?.poses ?: emptyList()
+        PoseArt(first.ifEmpty { listOf("stand") }, figColors(r.bg, p.dark), Modifier.size(64.dp), animate = false)
+        Text(r.name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2)
+        Text("${minsOf(r)} МИН".uppercase(), color = p.muted, fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+    }
+}
+
 private fun startStretch() {
-    val list = Content.stretch
-    Session.start("stretch", onEnd = { done, sec -> finish(done, sec, "Разтягане", Content.say["stretchDone"] ?: "") }) {
+    val r = routine(); val list = r.items
+    Session.start("stretch", onEnd = { done, sec -> finish(done, sec, "Разтягане · ${r.name}", Content.say["stretchDone"] ?: "") }) {
         for ((i, s) in list.withIndex()) {
-            StepUi.step = i; StepUi.eyebrow = "Движение ${i + 1} от ${list.size}"; StepUi.name = s.name; StepUi.how = s.how
+            StepUi.step = i; StepUi.eyebrow = "${i + 1} от ${list.size}"; StepUi.name = s.name; StepUi.how = s.how
             if (i > 0) Sound.bell(660.0, 1.2, if (Prefs.voiceOn) .1 else .26)
             Haptic.cue(); launch { Voice.say(listOf(s.name + ".", s.how)) }
             countdown(s.dur.toDouble())

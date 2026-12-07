@@ -9,7 +9,10 @@ data class Pattern(val id: String, val name: String, val tag: String, val desc: 
 data class Meditation(val id: String, val name: String, val desc: String, val intro: String, val prompts: List<String>, val seq: List<String>, val groups: List<List<String>>)
 data class Cue(val at: Double, val dir: String, val say: String?)
 data class EyeEx(val id: String, val name: String, val dur: Double, val say: String, val cues: List<Cue>)
-data class Stretch(val name: String, val dur: Int, val how: String)
+data class Stretch(val name: String, val dur: Int, val how: String, val poses: List<String> = emptyList())
+data class Routine(val id: String, val name: String, val desc: String, val bg: Int, val items: List<Stretch>)
+/** Поза на илюстрираната фигура: ъгли и точки в кутия 100×100 (виж ui/Figure.kt). */
+class Pose(val v: FloatArray, val front: Boolean, val props: Set<String>)
 data class ProgDay(val d: Int, val title: String, val sub: String, val kind: String, val tab: String, val sub2: String, val pat: String, val type: String, val dur: String)
 data class Info(val title: String, val what: String, val helps: List<String>, val tip: String?, val caution: String?)
 
@@ -25,6 +28,10 @@ object Content {
     lateinit var eyesNb: List<EyeEx>
         private set
     lateinit var stretch: List<Stretch>
+        private set
+    lateinit var routines: List<Routine>
+        private set
+    lateinit var poses: Map<String, Pose>
         private set
     lateinit var tips: List<String>
         private set
@@ -94,7 +101,12 @@ object Content {
                 o.getJSONArray("cues").arrs().map { Cue(it.getDouble(0), it.getString(1), if (it.isNull(2)) null else it.getString(2)) })
         }
         eyes = eyeList("EYES"); eyesNb = eyeList("EYES_NB")
-        stretch = raw.getJSONArray("STRETCH").objs().map { Stretch(it.getString("n"), it.getInt("d"), it.getString("how")) }
+        fun stretchOf(o: JSONObject) = Stretch(o.getString("n"), o.getInt("d"), o.getString("how"), o.optJSONArray("p").strs())
+        stretch = raw.getJSONArray("STRETCH").objs().map(::stretchOf)
+        routines = raw.getJSONArray("ROUTINES").objs().map { o ->
+            Routine(o.getString("id"), o.getString("n"), o.getString("d"), o.getInt("bg"), o.optJSONArray("items")?.objs()?.map(::stretchOf) ?: stretch)
+        }
+        poses = raw.getJSONObject("POSES").let { m -> m.keys().asSequence().associateWith { k -> poseOf(m.getJSONObject(k)) } }
         tips = raw.getJSONArray("TIPS").strs()
         say = raw.getJSONObject("SAY").strMap()
         wh = raw.getJSONObject("WH").strMap()
@@ -120,6 +132,19 @@ object Content {
 }
 
 fun JSONArray?.strs(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
+/** Ред на стойностите: x y t n a1 f1 a2 f2 l1 s1 l2 s2 ft1 ft2 c e sw tl1 tl2. */
+val POSE_KEYS = listOf("x", "y", "t", "n", "a1", "f1", "a2", "f2", "l1", "s1", "l2", "s2", "ft1", "ft2", "c", "e", "sw", "tl1", "tl2")
+private fun poseOf(o: JSONObject): Pose {
+    val front = o.optString("v") == "f"
+    val v = FloatArray(POSE_KEYS.size) { i -> o.optDouble(POSE_KEYS[i], Double.NaN).toFloat() }
+    if (v[3].isNaN()) v[3] = v[2]
+    if (v[12].isNaN()) v[12] = if (front) 10f else v[9] - 90f
+    if (v[13].isNaN()) v[13] = if (front) 170f else v[11] - 90f
+    for (i in 14..15) if (v[i].isNaN()) v[i] = 0f
+    for (i in 16..18) if (v[i].isNaN()) v[i] = 1f
+    return Pose(v, front, o.optJSONArray("props").strs().toSet())
+}
+
 fun JSONArray.objs(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 fun JSONArray.arrs(): List<JSONArray> = (0 until length()).map { getJSONArray(it) }
 fun JSONObject.strMap(): Map<String, String> = keys().asSequence().associateWith { getString(it) }

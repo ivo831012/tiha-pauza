@@ -27,6 +27,17 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import bg.tihapauza.app.ui.drawFigure
+import bg.tihapauza.app.ui.lungsArt
+import bg.tihapauza.app.ui.noseArt
+import bg.tihapauza.app.ui.meditatorArt
+import bg.tihapauza.app.ui.faceArt
 
 /** Снимки на всички екрани (за проверка на подредбата в CI). */
 @RunWith(RobolectricTestRunner::class)
@@ -64,6 +75,35 @@ class ScreensTest {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Всички пози и илюстрации на листове за проверка. */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Test fun art() {
+        seed()
+        rule.mainClock.autoAdvance = false
+        var page by androidx.compose.runtime.mutableStateOf(0)
+        val names = Content.poses.keys.toList()
+        rule.setContent { TihaTheme {
+            val pal = bg.tihapauza.app.ui.LocalPal.current
+            androidx.compose.foundation.layout.FlowRow(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFFF6EFE6))) {
+                if (page < 2) names.drop(page * 36).take(36).forEachIndexed { i, n ->
+                    androidx.compose.foundation.layout.Box {
+                        androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(96.dp)) { val ps = Content.poses[n]!!; drawFigure(ps.v, ps.front, ps.props, bg.tihapauza.app.ui.figColors(i, false)) }
+                        androidx.compose.material3.Text(n, fontSize = 9.sp)
+                    }
+                } else {
+                    val st = listOf("in", "hold", "out", "outm")
+                    st.forEachIndexed { i, ph -> androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { lungsArt(pal, i / 3f, ph, .3f) } }
+                    st.forEach { ph -> androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { noseArt(pal, ph, .3f) } }
+                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { drawRect(androidx.compose.ui.graphics.Color(0xFF6E9C8E)); meditatorArt(.5f) }
+                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { faceArt(-1f, 0f, false, false, false) }
+                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { faceArt(0f, 0f, false, true, false, cross = 1f) }
+                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(190.dp)) { faceArt(0f, 0f, true, true, true) }
+                }
+            }
+        } }
+        for (i in 0..2) { page = i; shot("21-art-$i") }
+    }
+
     @Test fun screens() {
         seed()
         rule.mainClock.autoAdvance = false
@@ -79,6 +119,8 @@ class ScreensTest {
         Prefs.medType = "body"; Nav.open("meditate"); shot("07-meditacia")
         Nav.open("eyes"); shot("08-ochi")
         bg.tihapauza.app.ui.EyeUi.nb = true; Nav.open("eyes"); shot("17-ochi-norbekov"); bg.tihapauza.app.ui.EyeUi.nb = false
+        for (r in listOf("desk", "back", "morning", "night")) { Prefs.stretchProg = r; Nav.open("stretch"); shot("19-razt-$r") }
+        Prefs.anim = "nose"; Prefs.breathPat = "478"; Nav.open("breathe"); shot("20-dishane-nos"); Prefs.anim = "lungs"
         for (m in listOf("space", "kind", "shuffle")) { Prefs.medType = m; Nav.open("meditate"); shot("18-med-$m") }
         bg.tihapauza.app.data.Garden.add("breathe", 300.0, true)
         DoneUi.set(300.0, "Дишане 4-7-8"); Nav.show("done"); shot("09-gotovo")
