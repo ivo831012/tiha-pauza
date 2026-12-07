@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,9 +86,16 @@ fun ColumnScope.HubScreen() {
     }
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CATS.forEachIndexed { i, c ->
-            val on = Nav.cat == i
-            Text(c, color = if (on) p.bg else p.ink, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
-                modifier = Modifier.press(RoundedCornerShape(20.dp)) { Nav.cat = i }.background(if (on) p.ink else p.surface).padding(horizontal = 16.dp, vertical = 10.dp))
+            val on = Nav.cat == i; val tile = p.tiles[i % p.tiles.size]; val sh = RoundedCornerShape(22.dp)
+            val bgc by androidx.compose.animation.animateColorAsState(if (on) tile else p.surface, label = "cb")
+            Row(Modifier.clip(sh).background(bgc).press(sh) { Nav.cat = i }.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = .45f) else tile.copy(alpha = .28f)), contentAlignment = Alignment.Center) {
+                    CatIcon(i, if (on) p.tileInk else lerp(tile, p.ink, .35f), on, Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(c, color = if (on) p.tileInk else p.ink, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+            }
         }
     }
     AnimatedContent(Nav.cat, transitionSpec = { (fadeIn() + slideInHorizontally { if (targetState > initialState) it / 6 else -it / 6 }) togetherWith fadeOut() }, label = "cat") { cat ->
@@ -114,4 +124,48 @@ private fun PracticeRow(x: Item, tint: Color) {
             Icon(Fg.play, "Започни", tint = p.bg, modifier = Modifier.size(16.dp))
         }
     }
+}
+
+/** Малки живи иконки за категориите: дробове, медитиращ, луна, око, слънце. */
+@Composable
+private fun CatIcon(i: Int, col: Color, on: Boolean, modifier: Modifier) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "ci")
+    val t by tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(if (on) 4000 else 8000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
+    androidx.compose.foundation.Canvas(modifier) { box100 {
+        val w = (kotlin.math.sin(t * 2 * Math.PI) * .5 + .5).toFloat()
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(9f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        when (i) {
+            0 -> { // дробове, които дишат
+                val k = .82f + .18f * w
+                androidx.compose.ui.graphics.drawscope.scale(k, k, Offset(50f, 30f)) {
+                    drawOval(col, Offset(14f, 28f), androidx.compose.ui.geometry.Size(32f, 58f)); drawOval(col, Offset(54f, 28f), androidx.compose.ui.geometry.Size(32f, 58f))
+                }
+                drawLine(col, Offset(50f, 6f), Offset(50f, 40f), 8f, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            1 -> { // седнал човек със сияние
+                drawCircle(col.copy(alpha = .25f * w), 46f, Offset(50f, 52f))
+                drawCircle(col, 12f, Offset(50f, 24f))
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(50f, 40f); cubicTo(30f, 40f, 32f, 66f, 30f, 72f); lineTo(70f, 72f); cubicTo(68f, 66f, 70f, 40f, 50f, 40f); close() }, col)
+                drawOval(col, Offset(10f, 70f), androidx.compose.ui.geometry.Size(80f, 20f))
+            }
+            2 -> { // луна и звезди, които примигват
+                val moon = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(44f, 54f), 32f)) }
+                val cut = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(64f, 40f), 28f)) }
+                drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moon, cut), col)
+                drawCircle(col.copy(alpha = .3f + .7f * w), 6f, Offset(78f, 20f)); drawCircle(col.copy(alpha = 1f - .7f * w), 4f, Offset(88f, 46f))
+            }
+            3 -> { // око, което гледа встрани и мига
+                val blink = (t * 4) % 1f > .9f
+                val eye = androidx.compose.ui.graphics.Path().apply { moveTo(8f, 50f); quadraticTo(50f, 10f, 92f, 50f); quadraticTo(50f, 90f, 8f, 50f); close() }
+                if (blink) drawLine(col, Offset(10f, 52f), Offset(90f, 52f), 9f, androidx.compose.ui.graphics.StrokeCap.Round)
+                else { drawPath(eye, col, style = st); drawCircle(col, 14f, Offset(50f + 16f * kotlin.math.sin(t * 2 * Math.PI).toFloat(), 50f)) }
+            }
+            else -> { // слънце с въртящи се лъчи
+                drawCircle(col, 20f, Offset(50f, 50f))
+                androidx.compose.ui.graphics.drawscope.rotate(t * 360f, Offset(50f, 50f)) {
+                    for (j in 0 until 8) { val a = j * Math.PI / 4; drawLine(col, Offset(50f + 30f * kotlin.math.cos(a).toFloat(), 50f + 30f * kotlin.math.sin(a).toFloat()), Offset(50f + 42f * kotlin.math.cos(a).toFloat(), 50f + 42f * kotlin.math.sin(a).toFloat()), 8f, androidx.compose.ui.graphics.StrokeCap.Round) }
+                }
+            }
+        }
+    } }
 }
