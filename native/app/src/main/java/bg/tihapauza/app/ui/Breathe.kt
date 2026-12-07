@@ -103,12 +103,12 @@ fun ColumnScope.BreatheScreen() {
     val b = BreathUi.breath.value(if (now == 0L) System.nanoTime() else Session.clock()).first.toFloat()
     val tapMod = if (BreathUi.waitingTap) Modifier.clickable(remember { MutableInteractionSource() }, null) { BreathUi.tap?.complete(Unit) } else Modifier
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(tapMod), contentAlignment = Alignment.Center) {
-        val s = minOf(maxWidth, maxHeight, 372.dp)
+        val s = minOf(maxWidth, maxHeight, 372.dp); val mh = maxHeight
         if (Prefs.anim == "sphere") BreathSphere(b, BreathUi.progress, BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, if (BreathUi.waitingTap) "докосни" else "секунди", Modifier.size(s))
         else Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // картината и под нея голям таймер
-            val big = minOf(maxHeight * .24f, 96.dp)
-            BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.size(minOf(s, maxHeight - big)))
+            val big = minOf(mh * .24f, 96.dp)
+            BreathCanvas(Prefs.anim, BreathUi.breath, Modifier.size(minOf(s, mh - big)))
             BigTimer(BreathUi.count.ifEmpty { secs(p.phases.first().sec) }, size = (big.value * .78f).sp)
         }
     }
