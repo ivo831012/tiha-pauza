@@ -63,7 +63,7 @@ private fun items(cat: Int): List<Item> = when (cat) {
         Item(Ic.music, "Фонови звуци", "Дъжд, море, вятър, с таймер", go = soon("sounds")))
     3 -> listOf(
         Item(Fg.eye, "Упражнения за очите", "С глас и вибрация · 3½ мин", go = { Nav.open("eyes") }),
-        Item(Ic.stretch, "Разтягане на бюрото", "10 движения · 4½ мин", go = soon("stretch")),
+        Item(Ic.stretch, "Разтягане", "4 програми с картинки", go = soon("stretch")),
         Item(Ic.hand, "Мускулна релаксация", "Стегни и отпусни · 5 мин", go = soon("pmr")),
         Item(Ic.ground, "Заземяване 5-4-3-2-1", "При тревожност", go = soon("ground")),
         Item(Ic.walk, "Медитация при ходене", "5–15 минути навън", go = soon("walk")),
@@ -72,8 +72,7 @@ private fun items(cat: Int): List<Item> = when (cat) {
         Item(Ic.brain, "Памет и внимание", "5 кратки игри", go = soon("brain")),
         Item(Ic.timer, "Фокус с паузи", "25 минути работа, 5 пауза", go = soon("focus")),
         Item(Ic.calendar, "7 дни за начало", "По една практика на ден", go = soon("program")),
-        Item(Ic.journal, "Три добри неща", "И кратък вечерен преглед", go = soon("journal")),
-        Item(Ic.bell, "Рутини и напомняния", "В избрани дни и час", go = soon("routines")))
+        Item(Ic.journal, "Три добри неща", "И кратък вечерен преглед", go = soon("journal")))
 }
 
 private val LONG = mapOf("Квадратно" to "Квадратно дишане", "Кохерентно" to "Кохерентно дишане", "Будно" to "Будно дишане", "Въздишка" to "Физиологична въздишка")

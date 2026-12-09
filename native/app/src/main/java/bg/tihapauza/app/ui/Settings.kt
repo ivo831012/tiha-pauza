@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -109,6 +111,18 @@ fun ColumnScope.SettingsScreen() {
             Slider(rate, { Prefs.voiceRate = ((it * 20).roundToInt() / 20f).toString() }, valueRange = .8f..1.1f, steps = 5,
                 onValueChangeFinished = { Session.scope.launch { Voice.say(Content.say["test"] ?: "", force = true) } },
                 colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line))
+        }
+    }
+
+    Eyebrow("Напомняния")
+    ListBox {
+        Row(Modifier.fillMaxWidth().clickable { Nav.open("routines") }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.bell, null, tint = p.accent, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Рутини и напомняния", color = p.ink, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("В избрани дни и час", color = p.muted, fontFamily = Body, fontSize = 13.sp)
+            }
+            Text("›", color = p.muted, fontFamily = Body, fontSize = 22.sp)
         }
     }
 
