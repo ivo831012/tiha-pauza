@@ -91,15 +91,15 @@ fun ColumnScope.HubScreen() {
     }
     // категориите: всичките пет се виждат наведнъж – иконка отгоре, надпис отдолу;
     // избраната е в градински чай с плътна рамка, за да личи ясно
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         CATS.forEachIndexed { i, c ->
             val on = Nav.cat == i; val sh = RoundedCornerShape(14.dp)
             val bgc by androidx.compose.animation.animateColorAsState(if (on) p.accent else Color.Transparent, label = "cb")
             val fg = if (on) p.accentInk else p.ink
             Column(Modifier.weight(1f).height(84.dp).press(sh) { Nav.cat = i }.background(bgc).border(1.dp, if (on) p.accent else p.ink.copy(alpha = .2f), sh)
-                .padding(horizontal = 2.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                .padding(horizontal = 1.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                 CatIcon(i, if (on) p.accentInk else p.accent, on, Modifier.size(26.dp))
-                Text(c, color = fg, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 14.sp,
+                Text(c, color = fg, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 12.sp, letterSpacing = (-.1).sp, softWrap = c.contains(' '),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
             }
         }
