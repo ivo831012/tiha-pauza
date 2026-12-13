@@ -170,7 +170,7 @@ fun startSleep(skipBreath: Boolean) {
                     st.set(when { ph.kind.startsWith("in") -> 1.0; ph.kind == "hold" -> st.value(Session.clock()).first; else -> 0.0 }, ph.sec, j, Session.clock())
                     if (c < 2 && ph.sec >= 2.5) launch { Voice.say(SleepUi.phase + ".", if (c > 0) .7f else 1f) }
                     Haptic.breath(if (ph.kind.startsWith("in")) "in" else if (ph.kind == "hold") "hold" else "out")
-                    Sound.chime(ph.kind, soft = true)
+                    bg.tihapauza.app.audio.Sound.chime(ph.kind, soft = true)
                     val end = Session.clock() + (ph.sec * 1e9).toLong()
                     while (Session.clock() < end) { SleepUi.count = ceil((end - Session.clock()) / 1e9).toInt().coerceAtLeast(1).toString(); Session.sleepFor(100) }
                 }
