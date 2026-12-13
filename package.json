@@ -21,8 +21,8 @@
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "~8.4.3",
+    "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/manrope": "^5.0.0",
-    "@fontsource/unbounded": "^5.0.0",
     "esbuild": "^0.25.0"
   },
   "type": "module"

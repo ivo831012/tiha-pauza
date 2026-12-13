@@ -11,12 +11,15 @@ mkdirSync('www/fonts', { recursive: true });
 const fonts = [
   ['manrope', 'cyrillic', [400, 500, 600, 700]],
   ['manrope', 'latin', [400, 500, 600, 700]],
-  ['unbounded', 'cyrillic', [300, 400, 500]],
-  ['unbounded', 'latin', [300, 400, 500]],
 ];
 for (const [fam, sub, ws] of fonts)
   for (const w of ws)
     copyFileSync(`node_modules/@fontsource/${fam}/files/${fam}-${sub}-${w}-normal.woff2`, `www/fonts/${fam}-${sub}-${w}.woff2`);
+// Cormorant Garamond — серифът за заглавията и таймерите („Хартия и мъгла“)
+for (const sub of ['cyrillic', 'latin']) {
+  for (const w of [500, 600]) copyFileSync(`node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-${sub}-${w}-normal.woff2`, `www/fonts/cormorant-${sub}-${w}.woff2`);
+  copyFileSync(`node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-${sub}-500-italic.woff2`, `www/fonts/cormorant-${sub}-500-italic.woff2`);
+}
 
 writeFileSync('www/version.json', JSON.stringify({ web, native }) + '\n');
 

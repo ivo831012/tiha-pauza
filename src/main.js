@@ -67,15 +67,16 @@ document.addEventListener('pointerdown', e => {
 
 /* ---------- theme ---------- */
 const PALETTES = [
-  { id: 'auto', name: 'Автоматично', desc: 'Нощ и мед на тъмно, Светло и топло на светло', sw: ['#0F121A', '#E3A85E', '#F7F3EE', '#D2845C'] },
-  { id: 'honey', name: 'Нощ и мед', desc: 'Тъмно синьо-черно, кехлибар', sw: ['#0F121A', '#181D28', '#E3A85E', '#F4D29A'] },
-  { id: 'indigo', name: 'Индиго и лавандула', desc: 'Синьо-виолетово, лилав', sw: ['#13112A', '#1D1A3A', '#B9A8F4', '#E3DAFF'] },
-  { id: 'sky', name: 'Графит и небе', desc: 'Тъмно сиво, небесносиньо', sw: ['#141618', '#1D2023', '#9DC8F1', '#D6EAFB'] },
-  { id: 'peach', name: 'Светло и топло', desc: 'Светъл фон, праскова', sw: ['#F7F3EE', '#FFFFFF', '#D2845C', '#F2C3A6'] },
+  { id: 'auto', name: 'Автоматично', desc: 'Следва светлата или тъмната тема на телефона', sw: ['#F2EDE3', '#4F6B54', '#191B17', '#9DB59F'] },
+  { id: 'mist', name: 'Утринна мъгла', desc: 'Кремава хартия, градински чай', sw: ['#F2EDE3', '#FAF7F0', '#4F6B54', '#B8925A'] },
+  { id: 'night', name: 'Нощна мъгла', desc: 'Тъмна хартия за вечерта', sw: ['#191B17', '#22251F', '#9DB59F', '#D4B47C'] },
 ];
+// Старите палитри от преди „Хартия и мъгла“: светлата става Утринна мъгла, тъмните — Нощна.
+const OLD_PAL = { peach: 'mist', honey: 'night', indigo: 'night', sky: 'night' };
 const recolorFns = new Set();
 function applyPalette() {
   if (S.theme) delete S.theme;
+  if (OLD_PAL[S.palette]) { S.palette = OLD_PAL[S.palette]; saveS(); }
   document.documentElement.setAttribute('data-palette', PALETTES.some(p => p.id === S.palette) ? S.palette : 'auto');
   requestAnimationFrame(() => recolorFns.forEach(f => f()));
 }
@@ -181,18 +182,21 @@ function renderToday(v) {
   const days = []; for (let i = 6; i >= 0; i--) { const x = new Date(now); x.setDate(x.getDate() - i); days.push(x); }
   const mins = days.map(x => (log[dayKey(x)] ? log[dayKey(x)].s / 60 : 0)), max = Math.max(10, ...mins);
   const doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
+  const QK = { sigh: 'дишане', eyes: 'очи', stretch: 'тяло', medit: 'ум', ground: 'сетива', sleep: '4-7-8' };
+  const tmin = td ? Math.round(td.s / 60) : 0;
+  // Празно състояние: вместо три нули — една спокойна покана.
+  const ledger = total
+    ? `<div class="stats"><div class="stat"><b>${tmin}</b><span>мин днес</span></div><div class="stat"><b>${streak}</b><span>${streak === 1 ? 'ден подред' : 'поредни дни'}</span></div><div class="stat"><b>${total}</b><span>сесии общо</span></div></div>`
+    : `<div class="empty">${I.wave}<p><b>Още няма паузи.</b> Тук ще се трупат минутите ти. Започни с „Напрегнат съм“ — отнема една минута.</p></div>`;
   v.innerHTML = `<div class="view-in">
     <header class="head st"><span class="eyebrow">${esc(now.toLocaleDateString('bg-BG', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1>${greet}</h1>
-      <p class="lede">Как се чувстваш точно сега?</p></header>
-    <div class="cards">${QUICK.map(([k, t, s, ic]) => `<button class="card qcard press st" type="button" data-q="${k}"><span class="ic">${ic}</span><div><b>${t}</b><br><span>${s}</span></div></button>`).join('')}</div>
-    <div class="stats st">
-      <div class="stat"><b>${td ? Math.round(td.s / 60) : 0}</b><span>мин днес</span></div>
-      <div class="stat"><b>${streak}</b><span>поредни дни</span></div>
-      <div class="stat"><b>${total}</b><span>сесии общо</span></div></div>
-    <div class="card st"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>Последните 7 дни</h3><span class="small muted">минути</span></div>
-      <div class="week">${days.map((x, i) => `<div><i class="${mins[i] ? '' : 'zero'} ${i === 6 ? 'today' : ''}" style="height:${Math.max(4, (mins[i] / max) * 60)}px;animation-delay:${i * 60}ms"></i><span>${esc(x.toLocaleDateString('bg-BG', { weekday: 'short' }))}</span></div>`).join('')}</div></div>
+      <p class="today-q">Как се чувстваш точно сега?</p></header>
+    <div class="feel st" role="list">${QUICK.map(([k, t, s, ic]) => `<button class="feel-row press" type="button" role="listitem" data-q="${k}"><span class="ic">${ic}</span><span><b>${t}</b><span class="k">${QK[k] || ''}</span></span><span class="dur">${s.split(' · ')[0]}</span>${I.chev.replace('<svg', '<svg class="go"')}</button>`).join('')}</div>
     ${todayExtras()}
-    <div class="tip st"><span class="eyebrow">Идея за деня</span><p>${esc(TIPS[doy % TIPS.length])}</p></div>
+    <section class="sec st"><div class="sec-h"><h2>Седмицата</h2><span>минути на ден</span></div>
+      ${ledger}
+      <div class="week${total ? '' : ' flat'}" aria-label="Минути през последните 7 дни">${days.map((x, i) => `<div><i class="${mins[i] ? '' : 'zero'} ${i === 6 ? 'today' : ''}" style="height:${Math.max(8, (mins[i] / max) * 64)}px;animation-delay:${i * 60}ms"></i><span class="${i === 6 ? 't' : ''}">${i === 6 ? 'днес' : esc(x.toLocaleDateString('bg-BG', { weekday: 'short' }))}</span></div>`).join('')}</div></section>
+    <blockquote class="tip st" style="margin:0"><span class="eyebrow">Идея за деня</span><p>${esc(TIPS[doy % TIPS.length])}</p></blockquote>
   </div>`;
   const pg = $('#tdProg', v); if (pg) pg.onclick = () => { const p = PROGRAM.find(x => !store.get('tp.prog', {})[x.d]); if (p) startProgramDay(p); else openSub('program'); };
   $$('[data-q]', v).forEach(b => b.onclick = () => {
@@ -1136,7 +1140,7 @@ function todayExtras() {
   const done = store.get('tp.prog', {}), next = PROGRAM.find(p => !done[p.d]), n = Object.keys(done).length;
   const ml = store.get('tp.moodlog', []).slice(-12);
   let out = '';
-  if (next) out += `<button class="card press st" type="button" id="tdProg" style="text-align:left"><span class="eyebrow">7 дни за начало · ${n} от 7</span><b>Ден ${next.d}: ${esc(next.t)}</b><span class="small muted">${esc(next.s)}</span></button>`;
+  if (next) out += `<button class="next press st" type="button" id="tdProg"><span class="eyebrow">Следваща стъпка · 7 дни за начало</span><b>Ден ${next.d}: ${esc(next.t)}</b><span class="go" aria-hidden="true">${I.play}</span><span class="s">${esc(next.s)}</span><span class="segs" aria-label="${n} от 7">${PROGRAM.map(p => `<i class="${done[p.d] ? 'd' : p.d === next.d ? 'n' : ''}"></i>`).join('')}</span></button>`;
   if (ml.length >= 2) {
     const avg = ml.reduce((a, x) => a + (x.a - x.b), 0) / ml.length;
     out += `<div class="card st"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>Как ти помагат практиките</h3><span class="small muted">последни ${ml.length}</span></div>
