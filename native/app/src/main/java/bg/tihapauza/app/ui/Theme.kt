@@ -21,8 +21,8 @@ import bg.tihapauza.app.R
 import bg.tihapauza.app.data.Prefs
 
 /**
- * Палитри. Основната е „Утринна мъгла“ от дизайна във Figma;
- * останалите са от предишната версия и могат да се изберат в Профил.
+ * Палитри. Основната е „Хартия и мъгла“ (светла и нощна);
+ * останалите са от предишните версии и могат да се изберат в Профил.
  */
 data class Pal(
     val id: String, val name: String, val desc: String, val dark: Boolean,
@@ -47,7 +47,32 @@ data class Pal(
 
 private fun c(h: Long) = Color(h)
 
-/** „Топло и цветно“ – новата визия (одобрения макет). */
+/**
+ * „Хартия и мъгла“ – редакторска визия: кремава хартия, серифни заглавия, линии вместо карти.
+ * Хартия + мастило задават настроението, градински чай е единственият акцент,
+ * пясъкът отбелязва „днес“, задържане и цитати. Плочките са приглушени земни тонове.
+ */
+val PAPER = Pal(
+    "paper", "Хартия и мъгла", "Кремава хартия, градински чай, пясък", false,
+    bg = c(0xFFF2EDE3), surface = c(0xFFFAF7F0), surface2 = c(0xFFFDFBF6), ink = c(0xFF22261F), muted = c(0xFF5F6457), faint = c(0xFFA9A898), line = c(0x1F22261F),
+    accent = c(0xFF4F6B54), accent2 = c(0xFF8FAE92), accentInk = c(0xFFFAF7F0), warm = c(0xFFB8925A), night = c(0xFF22261F),
+    bgTop = c(0xFFF5F1E8), bgMid = c(0xFFF2EDE3), bgBottom = c(0xFFEEE7DA), glowA = c(0xFFDCE4D3), glowB = c(0xFFEEDDBF),
+    btnFrom = c(0xFF4F6B54), btnTo = c(0xFF4F6B54), orbHi = c(0xFFC9D8C3), orbMid = c(0xFF7E9C82), orbLo = c(0xFF4F6B54), mint = c(0xFF4F6B54),
+    tiles = listOf(c(0xFFD6A68C), c(0xFFE0C795), c(0xFFC4BCD6), c(0xFFB5C7AC), c(0xFFB3C5CB), c(0xFFDCB4A8)),
+    tileInk = c(0xFF22261F), navBg = c(0xFFF2EDE3), navFg = c(0xFFA3A394),
+)
+/** Същата книга на тъмно – за вечерта и заспиването. */
+val PAPER_NIGHT = Pal(
+    "papernight", "Нощна хартия", "Тъмна хартия, същите тонове", true,
+    bg = c(0xFF191B17), surface = c(0xFF22251F), surface2 = c(0xFF282B24), ink = c(0xFFECE6D8), muted = c(0xFFA3A596), faint = c(0xFF5E6157), line = c(0x1FECE6D8),
+    accent = c(0xFF9DB59F), accent2 = c(0xFFC9DAC8), accentInk = c(0xFF161A15), warm = c(0xFFD4B47C), night = c(0xFF0E0F0C),
+    bgTop = c(0xFF1C1E19), bgMid = c(0xFF191B17), bgBottom = c(0xFF151713), glowA = c(0xFF2C3A2D), glowB = c(0xFF3A3122),
+    btnFrom = c(0xFF9DB59F), btnTo = c(0xFF9DB59F), orbHi = c(0xFFDCE7D9), orbMid = c(0xFF9DB59F), orbLo = c(0xFF6D8A70), mint = c(0xFF9DB59F),
+    tiles = listOf(c(0xFFC49A84), c(0xFFCDB582), c(0xFFA9A1C0), c(0xFF9DB197), c(0xFF9CB0B6), c(0xFFC6A096)),
+    tileInk = c(0xFF1B1D18), navBg = c(0xFF191B17), navFg = c(0xFF6E7166),
+)
+
+/** „Топло и цветно“ – предишната визия (одобрения макет). */
 val WARM = Pal(
     "warm", "Топло и цветно", "Крем, теракота, цветни плочки", false,
     bg = c(0xFFFBF3EC), surface = Color.White, surface2 = Color.White, ink = c(0xFF231D19), muted = c(0xFF8A7B70), faint = c(0xFFC4B6AA), line = c(0x14231D19),
@@ -84,24 +109,26 @@ val SKY = Pal("sky", "Графит и небе", "Тъмно сиво, небе�
     bgTop = c(0xFF1A1D20), bgMid = c(0xFF141618), bgBottom = c(0xFF101213), orbHi = c(0xFFD6EAFB), orbMid = c(0xFF9DC8F1), orbLo = c(0xFF6A9CCB))
 val PEACH = Pal("peach", "Светло и топло", "Светъл фон, праскова", false, c(0xFFF7F3EE), c(0xFFFFFFFF), c(0xFFFBF8F4), c(0xFF2B2522), c(0xFF857A70), c(0xFFC2B8AE), c(0x172B2522), c(0xFFD2845C), c(0xFFF2C3A6), c(0xFFFFF8F3), c(0xFF6C8FB0), c(0xFF2B2522),
     orbHi = c(0xFFF2C3A6), orbMid = c(0xFFD2845C), orbLo = c(0xFFB0653F))
-val PALETTES = listOf(WARM, WARM_NIGHT, MIST, HONEY, INDIGO, SKY, PEACH)
+val PALETTES = listOf(PAPER, PAPER_NIGHT, WARM, WARM_NIGHT, MIST, HONEY, INDIGO, SKY, PEACH)
 
-val LocalPal = staticCompositionLocalOf { WARM }
+val LocalPal = staticCompositionLocalOf { PAPER }
 
 @OptIn(ExperimentalTextApi::class)
 private fun vf(res: Int, w: Int, style: FontStyle = FontStyle.Normal) =
     Font(res, FontWeight(w), style, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
 /** Шрифтове за заглавията; избират се в Профил. По подразбиране Lora (по дизайна). */
-val HEAD_FONTS = listOf("rubik" to ("Rubik" to "Заоблен и приятелски"), "lora" to ("Lora" to "Класически, с овални засечки"), "manrope" to ("Manrope" to "Чист, без засечки"),
+val HEAD_FONTS = listOf("cormorant" to ("Cormorant" to "Книжен, с фини засечки"), "rubik" to ("Rubik" to "Заоблен и приятелски"), "lora" to ("Lora" to "Класически, с овални засечки"), "manrope" to ("Manrope" to "Чист, без засечки"),
     "nunito" to ("Nunito" to "Мек и закръглен"), "comfortaa" to ("Comfortaa" to "Заоблен и лек"), "unbounded" to ("Unbounded" to "Модерен, широк"))
 private val LoraF by lazy { FontFamily(vf(R.font.lora, 400), vf(R.font.lora, 500), vf(R.font.lora, 600), vf(R.font.lora, 700),
     vf(R.font.lora_italic, 400, FontStyle.Italic), vf(R.font.lora_italic, 600, FontStyle.Italic)) }
+private val CormorantF by lazy { FontFamily(vf(R.font.cormorant, 500), vf(R.font.cormorant, 600), vf(R.font.cormorant, 700),
+    vf(R.font.cormorant_italic, 500, FontStyle.Italic), vf(R.font.cormorant_italic, 600, FontStyle.Italic)) }
 private val RubikF by lazy { FontFamily(vf(R.font.rubik, 400), vf(R.font.rubik, 500), vf(R.font.rubik, 600), vf(R.font.rubik, 700)) }
 private val NunitoF by lazy { FontFamily(vf(R.font.nunito, 400), vf(R.font.nunito, 500), vf(R.font.nunito, 600), vf(R.font.nunito, 700)) }
 private val ComfortaaF by lazy { FontFamily(vf(R.font.comfortaa, 400), vf(R.font.comfortaa, 500), vf(R.font.comfortaa, 600), vf(R.font.comfortaa, 700)) }
 private val UnboundedF by lazy { FontFamily(vf(R.font.unbounded, 300), vf(R.font.unbounded, 400), vf(R.font.unbounded, 500), vf(R.font.unbounded, 600)) }
-fun headFamily(id: String): FontFamily = when (id) { "manrope" -> Body; "nunito" -> NunitoF; "comfortaa" -> ComfortaaF; "unbounded" -> UnboundedF; "lora" -> LoraF; else -> RubikF }
+fun headFamily(id: String): FontFamily = when (id) { "manrope" -> Body; "nunito" -> NunitoF; "comfortaa" -> ComfortaaF; "unbounded" -> UnboundedF; "lora" -> LoraF; "rubik" -> RubikF; else -> CormorantF }
 /** Текущият шрифт за заглавия (следва избора в Профил). */
 val Display: FontFamily get() = headFamily(Prefs.headFont)
 /** Текст: Manrope, от ExtraLight (голямото число) до Bold. */
@@ -111,8 +138,8 @@ val Body = FontFamily(vf(R.font.manrope, 200), vf(R.font.manrope, 300), vf(R.fon
 fun currentPal(): Pal {
     val sys = isSystemInDarkTheme()
     return when (Prefs.palette) {
-        "mist" -> MIST; "warmnight" -> WARM_NIGHT; "honey" -> HONEY; "indigo" -> INDIGO; "sky" -> SKY; "peach" -> PEACH; "auto" -> if (sys) WARM_NIGHT else WARM
-        else -> WARM
+        "warm" -> WARM; "papernight" -> PAPER_NIGHT; "mist" -> MIST; "warmnight" -> WARM_NIGHT; "honey" -> HONEY; "indigo" -> INDIGO; "sky" -> SKY; "peach" -> PEACH; "auto" -> if (sys) PAPER_NIGHT else PAPER
+        else -> PAPER
     }
 }
 

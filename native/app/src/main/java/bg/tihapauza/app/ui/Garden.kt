@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -229,15 +230,15 @@ fun GardenCard(modifier: Modifier = Modifier) {
     Stats.version
     val ev = Garden.events(); val d = Garden.drops(); val lv = Garden.levelIndex(d); val mood = Garden.mood(ev)
     val today = Garden.petalsOn(LocalDate.now(), ev)
-    Row(modifier.fillMaxWidth().softShadow(RoundedCornerShape(26.dp), p).press(RoundedCornerShape(26.dp)) { Nav.open("garden") }
-        .background(p.surface).padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().press(RoundedCornerShape(R_CARD)) { Nav.open("garden") }
+        .background(p.surface).border(1.dp, p.line, RoundedCornerShape(R_CARD)).padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Plant(lv, mood, Modifier.size(92.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Градинката", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                    Text(Garden.LEVELS[lv].name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Eyebrow("Градинката")
+                    Text(Garden.LEVELS[lv].name, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 24.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(moodLine(mood), color = p.muted, fontFamily = Body, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2)
                 }
                 DayFlower(today, Modifier.size(38.dp))

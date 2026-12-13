@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,10 @@ import java.time.LocalTime
 
 fun weekMinutes(): Int = (0..6).sumOf { Store.minutesOn(LocalDate.now().minusDays(it.toLong())) }.toInt()
 
-/** Начало: как си, препоръка за сега и четири входа към практиките. */
+/**
+ * Начало, подредено по реалния поток: дата и поздрав → как си → една препоръка (главното действие)
+ * → четирите входа като списък → градинката. Една-единствена повдигната карта – препоръката.
+ */
 @Composable
 fun ColumnScope.HomeScreen() {
     val p = LocalPal.current
@@ -49,65 +53,89 @@ fun ColumnScope.HomeScreen() {
     val h = LocalTime.now().hour
     val hello = when { h < 5 -> "Лека нощ"; h < 11 -> "Добро утро"; h < 18 -> "Добър ден"; else -> "Добър вечер" }
     val s = Store.streak()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (Prefs.name.isNotBlank()) "Здравей, ${Prefs.name}!" else "Здравей!", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, maxLines = 1)
-            Text(if (s > 0) "$hello · $s ${if (s == 1) "ден" else "дни"} подред" else hello, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+    val date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale("bg")))
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Kicker(date)
+            H1(if (Prefs.name.isNotBlank()) "$hello,\n${Prefs.name}" else hello, 42.sp, 42.sp)
+            if (s > 0) Text("$s ${if (s == 1) "ден" else "дни"} подред", color = p.muted, fontFamily = Display, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Medium, fontSize = 20.sp)
         }
-        RoundIcon(Fg.moon, desc = if (p.dark) "Светла тема" else "Тъмна тема", size = 46.dp) {
+        RoundIcon(Fg.moon, desc = if (p.dark) "Светла тема" else "Тъмна тема", size = 42.dp) {
             if (p.dark) { Prefs.lastDark = Prefs.palette; Prefs.palette = Prefs.lastLight } else { Prefs.lastLight = Prefs.palette; Prefs.palette = Prefs.lastDark }
         }
-        Avatar(46.dp) { Nav.go(3) }
+        Avatar(42.dp) { Nav.go(3) }
     }
 
-    // градинката
-    GardenCard()
-
-    // как си днес
+    // как си днес – ред между две линии, без кутия
     val today = Mood.today()
-    Row(Modifier.fillMaxWidth().softShadow(RoundedCornerShape(24.dp), p).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Как си днес?", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text(if (today != null) Mood.name(today) else "Докосни лице", color = p.muted, fontFamily = Body, fontSize = 12.sp)
+    Column {
+        Rule(strong = true)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Как си днес?", color = p.ink, fontFamily = Display, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Medium, fontSize = 23.sp)
+                Text(if (today != null) Mood.name(today) else "Докосни лице", color = p.muted, fontFamily = Body, fontSize = 12.sp)
+            }
+            FaceRow(today, 32.dp, 6.dp) { m -> CheckinUi.mood = m; Nav.open("checkin") }
         }
-        FaceRow(today, 32.dp, 5.dp) { m -> CheckinUi.mood = m; Nav.open("checkin") }
+        Rule()
     }
 
-    // препоръка за сега
+    // препоръка за сега – главното действие и единствената повдигната карта
     val rec = recommend()
     Appear(0) {
-        Row(Modifier.fillMaxWidth().press(RoundedCornerShape(26.dp)) { rec.start() }.background(p.navBg).padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(rec.title, color = if (p.dark) p.ink else Color.White, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp)
-                Text(rec.why, color = (if (p.dark) p.ink else Color.White).copy(alpha = .65f), fontFamily = Body, fontSize = 12.sp)
-                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rec.tags.forEach { t ->
-                        Text(t, color = if (p.dark) p.ink else Color.White, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 11.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background((if (p.dark) p.ink else Color.White).copy(alpha = .14f)).padding(horizontal = 10.dp, vertical = 4.dp))
-                    }
+        val sh = RoundedCornerShape(R_CARD)
+        Column(Modifier.fillMaxWidth().softShadow(sh, p, elev = 14.dp, alpha = .07f).press(sh) { rec.start() }.background(p.surface).border(1.dp, p.line, sh)
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Eyebrow("Препоръчано за теб сега", p.accent)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(rec.title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 29.sp)
+                    Text(rec.why, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(rec.tags.joinToString("  ·  "), color = p.ink, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
-            }
-            Box(Modifier.size(50.dp).clip(CircleShape).background(p.tiles[1]), contentAlignment = Alignment.Center) {
-                Icon(Fg.play, "Започни", tint = p.tileInk, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.size(56.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
+                    Icon(Fg.play, "Започни", tint = p.accentInk, modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
 
-    // четирите входа
-    val tiles = listOf(
+    // четирите входа – списък с линии
+    val entries = listOf(
         Triple("Дишане", "${bg.tihapauza.app.data.Content.patterns.size} техники", "lungs"),
         Triple("Медитация", "${bg.tihapauza.app.data.Content.meditations.size} водени", "sit"),
         Triple("Сън", "Заспи по-леко", "moon"),
         Triple("Очи и тяло", "Почивка от екрана", "eye"))
-    tiles.chunked(2).forEachIndexed { r, row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEachIndexed { c, (t, sub, il) ->
-                val i = r * 2 + c
-                Appear(i + 1, Modifier.weight(1f)) { Tile(t, sub, p.tiles[i], il, Modifier.fillMaxWidth()) { Nav.cat = i; Nav.go(1) } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHead("Практики", "Всички") { Nav.cat = 0; Nav.go(1) }
+        Column {
+            Rule(strong = true)
+            entries.forEachIndexed { i, (t, sub, il) ->
+                Appear(i + 1) { EntryRow(t, sub, p.tiles[i], il) { Nav.cat = i; Nav.go(1) } }
+                Rule()
             }
         }
+    }
+
+    // градинката
+    GardenCard()
+}
+
+/** Ред-вход: малка илюстрация в приглушен тон, серифно заглавие, кратко описание и стрелка. */
+@Composable
+fun EntryRow(title: String, sub: String, color: Color, illus: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().press(RoundedCornerShape(0.dp), onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(color)) {
+            Illus(illus, color, Modifier.size(46.dp).align(Alignment.BottomEnd).offset(6.dp, 6.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, lineHeight = 26.sp)
+            Text(sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        }
+        Icon(Ic.chev, null, tint = p.faint, modifier = Modifier.size(18.dp))
     }
 }
 

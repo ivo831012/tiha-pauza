@@ -1,5 +1,8 @@
 package bg.tihapauza.app.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -82,48 +85,50 @@ private val LONG = mapOf("Квадратно" to "Квадратно дишан�
 @Composable
 fun ColumnScope.HubScreen() {
     val p = LocalPal.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Практики", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
-        Text("Избери как да спреш за малко", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Kicker("Практики")
+        H1("Избери как да спреш за малко", 36.sp, 38.sp)
     }
-    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CATS.forEachIndexed { i, c ->
-            val on = Nav.cat == i; val tile = p.tiles[i % p.tiles.size]; val sh = RoundedCornerShape(22.dp)
-            val bgc by androidx.compose.animation.animateColorAsState(if (on) tile else p.surface, label = "cb")
-            Row(Modifier.clip(sh).background(bgc).press(sh) { Nav.cat = i }.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = .45f) else tile.copy(alpha = .28f)), contentAlignment = Alignment.Center) {
-                    CatIcon(i, if (on) p.tileInk else lerp(tile, p.ink, .35f), on, Modifier.size(24.dp))
+    // категориите: текстови раздели с подчертаване, превъртат се хоризонтално
+    Column {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            CATS.forEachIndexed { i, c ->
+                val on = Nav.cat == i
+                val col by androidx.compose.animation.animateColorAsState(if (on) p.ink else p.muted, label = "cc")
+                val line by androidx.compose.animation.core.animateDpAsState(if (on) 2.dp else 0.dp, label = "cl")
+                Column(Modifier.clip(RoundedCornerShape(6.dp)).clickable { Nav.cat = i }.padding(top = 6.dp), horizontalAlignment = Alignment.Start) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CatIcon(i, if (on) p.accent else p.faint, on, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text(c, color = col, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.fillMaxWidth().height(line).background(p.accent))
                 }
-                Spacer(Modifier.width(8.dp))
-                Text(c, color = if (on) p.tileInk else p.ink, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
             }
         }
+        Rule()
     }
     AnimatedContent(Nav.cat, transitionSpec = { (fadeIn() + slideInHorizontally { if (targetState > initialState) it / 6 else -it / 6 }) togetherWith fadeOut() }, label = "cat") { cat ->
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(cat).forEachIndexed { i, it -> Appear(i) { PracticeRow(it, p.tiles[(i + cat) % p.tiles.size]) } }
+        Column {
+            items(cat).forEachIndexed { i, it -> Appear(i) { PracticeRow(it, p.accent) }; Rule() }
         }
     }
 }
 
 @Composable
 private fun PracticeRow(x: Item, tint: Color) {
-    val p = LocalPal.current; val sh = RoundedCornerShape(22.dp)
-    Row(Modifier.fillMaxWidth().softShadow(sh, p).press(sh, onClick = x.go).background(p.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(tint), contentAlignment = Alignment.Center) {
-            Icon(x.icon, null, tint = p.tileInk, modifier = Modifier.size(24.dp))
-        }
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().press(RoundedCornerShape(0.dp), onClick = x.go).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { Icon(x.icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(x.title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp)
+            Text(x.title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 24.sp)
             Text(x.sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2)
         }
         Spacer(Modifier.width(10.dp))
-        if (x.soon) Text("скоро", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(p.line).padding(horizontal = 8.dp, vertical = 4.dp))
-        else Box(Modifier.size(36.dp).clip(CircleShape).background(p.ink), contentAlignment = Alignment.Center) {
-            Icon(Fg.play, "Започни", tint = p.bg, modifier = Modifier.size(16.dp))
+        if (x.soon) Text("скоро", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+        else Box(Modifier.size(38.dp).border(1.dp, p.ink.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Fg.play, "Започни", tint = p.accent, modifier = Modifier.size(15.dp))
         }
     }
 }

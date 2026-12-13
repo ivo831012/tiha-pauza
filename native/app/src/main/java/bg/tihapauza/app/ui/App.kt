@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -143,7 +145,7 @@ fun App() {
 @Composable
 private fun Glow(color: Color, x: Dp, y: Dp, size: Dp) {
     Box(Modifier.offset(x - size * .37f, y - size * .37f).size(size * 1.74f)
-        .background(Brush.radialGradient(listOf(color.copy(alpha = .55f), color.copy(alpha = .22f), color.copy(alpha = 0f)))))
+        .background(Brush.radialGradient(listOf(color.copy(alpha = .5f), color.copy(alpha = .18f), color.copy(alpha = 0f)))))
 }
 
 /** Общ контейнер на екран: отстъпи 20, превъртане, максимална ширина за таблет. */
@@ -166,7 +168,7 @@ fun TopBar(title: String, sub: String, action: androidx.compose.ui.graphics.vect
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RoundIcon(Fg.back, desc = "Назад", size = 48.dp) { Nav.back() }
         Column(Modifier.weight(1f).let { if (onTitle != null) it.clip(RoundedCornerShape(14.dp)).press(RoundedCornerShape(14.dp), onClick = onTitle) else it }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 24.sp)
             Text(sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp)
         }
         if (action != null) RoundIcon(action, actionOn, "", size = 48.dp, tint = actionTint, onClick = onAction) else Box(Modifier.size(48.dp))
@@ -182,21 +184,28 @@ fun BackBtn(label: String = "Назад", onClick: () -> Unit = { Nav.back() }) 
     }
 }
 
-/** Долното меню: тъмно хапче, активният раздел е в акцентния цвят. */
+/** Долното меню: хартиена лента с линия отгоре; над активния раздел се плъзга къса черта. */
 @Composable
 private fun TabBar() {
-    val p = LocalPal.current; val sh = RoundedCornerShape(34.dp)
-    Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, bottom = 14.dp).widthIn(max = 480.dp).fillMaxWidth().height(66.dp)
-        .softShadow(sh, p, elev = 18.dp, alpha = .12f).clip(sh).background(p.navBg).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        TABS.forEachIndexed { i, t ->
-            val on = Nav.tab == i
-            val col = if (on) p.accent else p.navFg
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).press(RoundedCornerShape(22.dp)) { Nav.go(i) }
-                .padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(t.icon, t.label, tint = col, modifier = Modifier.size(23.dp))
-                Text(t.label, color = col, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = Body, maxLines = 1)
+    val p = LocalPal.current
+    Column(Modifier.fillMaxWidth().background(p.navBg.copy(alpha = .96f)).windowInsetsPadding(WindowInsets.navigationBars)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val w = maxWidth.coerceAtMost(520.dp); val cell = w / TABS.size
+            val x by androidx.compose.animation.core.animateDpAsState(cell * Nav.tab + cell / 2 - 13.dp,
+                androidx.compose.animation.core.spring(androidx.compose.animation.core.Spring.DampingRatioLowBouncy, androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "ind")
+            Row(Modifier.width(w).height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+                TABS.forEachIndexed { i, t ->
+                    val on = Nav.tab == i
+                    val col by androidx.compose.animation.animateColorAsState(if (on) p.ink else p.navFg, label = "tc")
+                    Column(Modifier.weight(1f).fillMaxHeight().press(RoundedCornerShape(0.dp)) { Nav.go(i) },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                        Icon(t.icon, t.label, tint = if (on) p.accent else col, modifier = Modifier.size(22.dp))
+                        Text(t.label, color = col, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = Body, maxLines = 1, letterSpacing = .2.sp)
+                    }
+                }
             }
+            Box(Modifier.width(w).align(Alignment.TopCenter)) { Box(Modifier.offset(x = x).width(26.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(p.accent)) }
         }
     }
 }
@@ -208,7 +217,7 @@ private fun Toast(modifier: Modifier) {
     LaunchedEffect(t) { if (t != null) { delay(3500); if (Nav.toast == t) Nav.toast = null } }
     AnimatedVisibility(t != null, modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp),
         enter = slideInVertically { it } + fadeIn(), exit = fadeOut()) {
-        Box(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(p.ink).padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Box(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(p.ink).padding(horizontal = 18.dp, vertical = 12.dp)) {
             Text(t?.first ?: "", color = p.bgTop, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
@@ -217,7 +226,7 @@ private fun Toast(modifier: Modifier) {
 @Composable
 fun ColumnScope.InfoSheet(x: bg.tihapauza.app.data.Info) {
     val p = LocalPal.current
-    Eyebrow("За какво помага"); H2(x.title, 24.sp); Lede(x.what)
+    Kicker("За какво помага"); H1(x.title, 30.sp, 32.sp); Lede(x.what)
     x.helps.forEach { h -> Row { Text("•  ", color = p.accent, fontFamily = Body, fontSize = 15.sp); Text(h, color = p.ink, fontFamily = Body, fontSize = 15.sp, lineHeight = 22.sp) } }
     x.tip?.let { Text("Съвет: $it", color = p.ink, fontFamily = Body, fontSize = 14.sp, lineHeight = 20.sp) }
     x.caution?.let { Note(it) }

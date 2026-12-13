@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,7 +58,8 @@ import androidx.compose.ui.unit.sp
 import bg.tihapauza.app.audio.Haptic
 
 /* ---------- основни мерки от дизайна ---------- */
-val R_CARD = 26.dp; val R_BTN = 29.dp; val R_ROUND = 30.dp
+/* „Хартия и мъгла“: малки ъгли като на лист, хапчета само за бутоните */
+val R_CARD = 14.dp; val R_BTN = 29.dp; val R_ROUND = 30.dp
 
 /** Натискаем елемент: свива се леко с пружина, има вълна и леко потрепване. */
 @Composable
@@ -69,7 +71,7 @@ fun Modifier.press(shape: Shape = RoundedCornerShape(20.dp), enabled: Boolean = 
 }
 
 /** Мека сянка като в дизайна: 0 8 12, текст 6%. */
-fun Modifier.softShadow(shape: Shape, p: Pal, elev: Dp = 12.dp, tint: Color = p.ink, alpha: Float = .06f) =
+fun Modifier.softShadow(shape: Shape, p: Pal, elev: Dp = 8.dp, tint: Color = p.ink, alpha: Float = .04f) =
     this.shadow(elev, shape, clip = false, ambientColor = tint.copy(alpha = alpha), spotColor = tint.copy(alpha = alpha * 2))
 
 /** Стъклена повърхност: бяло 78–92%, рамка 8–10% и лека сянка. */
@@ -78,17 +80,26 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, shadow: Boolean = true
     val p = LocalPal.current
     return (if (shadow) this.softShadow(shape, p) else this).clip(shape)
         .background(if (strong) p.surface2 else p.surface)
-        .border(1.dp, p.ink.copy(alpha = if (strong) .10f else .08f), shape)
+        .border(1.dp, p.line, shape)
 }
 
 @Composable fun Eyebrow(t: String, color: Color = LocalPal.current.muted) =
-    Text(t.uppercase(), color = color, fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.4.sp)
+    Text(t.uppercase(), color = color, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.8.sp)
 
-/** Заглавие Lora SemiBold. */
-@Composable fun H1(t: String, size: TextUnit = 31.sp, lh: TextUnit = 38.sp, center: Boolean = false) =
-    Text(t, color = LocalPal.current.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = lh, textAlign = if (center) TextAlign.Center else TextAlign.Start)
+/** Надзаглавие с къса пясъчна черта отпред – над заглавията на екраните. */
+@Composable fun Kicker(t: String) {
+    val p = LocalPal.current
+    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.width(18.dp).height(1.dp).background(p.warm)); Spacer(Modifier.width(10.dp)); Eyebrow(t) }
+}
 
-@Composable fun H2(t: String, size: TextUnit = 20.sp) = Text(t, color = LocalPal.current.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = size)
+/** Тънка линия през цялата ширина (между редовете в списъците). */
+@Composable fun Rule(strong: Boolean = false) { val p = LocalPal.current; Box(Modifier.fillMaxWidth().height(1.dp).background(if (strong) p.ink.copy(alpha = .22f) else p.line)) }
+
+/** Заглавие: серифно (Cormorant), едро и сбито. */
+@Composable fun H1(t: String, size: TextUnit = 38.sp, lh: TextUnit = 40.sp, center: Boolean = false) =
+    Text(t, color = LocalPal.current.ink, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = lh, letterSpacing = (-.3).sp, textAlign = if (center) TextAlign.Center else TextAlign.Start)
+
+@Composable fun H2(t: String, size: TextUnit = 24.sp) = Text(t, color = LocalPal.current.ink, fontFamily = Display, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Medium, fontSize = size, lineHeight = size * 1.15f)
 
 @Composable fun Lede(t: String, center: Boolean = false, size: TextUnit = 15.sp, weight: Int = 500) =
     Text(t, color = LocalPal.current.muted, fontFamily = Body, fontWeight = FontWeight(weight), fontSize = size, lineHeight = size * 1.5f, textAlign = if (center) TextAlign.Center else TextAlign.Start)
@@ -104,8 +115,8 @@ fun Modifier.glass(shape: Shape, strong: Boolean = false, shadow: Boolean = true
 fun SectionHead(title: String, link: String? = null, onLink: () -> Unit = {}) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, modifier = Modifier.weight(1f))
-        if (link != null) Text(link, color = p.accent, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onLink() }.padding(4.dp))
+        Text(title, color = p.ink, fontFamily = Display, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Medium, fontSize = 24.sp, modifier = Modifier.weight(1f))
+        if (link != null) Text(link, color = p.accent, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onLink() }.padding(4.dp))
     }
 }
 
@@ -115,16 +126,17 @@ fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, selected:
     val p = LocalPal.current; val sh = RoundedCornerShape(R_CARD)
     var m = modifier.softShadow(sh, p)
     if (onClick != null) m = m.press(sh, onClick = onClick)
-    m = m.clip(sh).background(if (selected) p.accentSoft else p.surface).border(if (selected) 1.5.dp else 1.dp, if (selected) p.accent else p.ink.copy(alpha = .08f), sh).padding(pad)
+    m = m.clip(sh).background(if (selected) p.accentSoft else p.surface).border(if (selected) 1.5.dp else 1.dp, if (selected) p.accent else p.line, sh).padding(pad)
     Box(m) { content() }
 }
 
-/** Чип за избор (фаза, продължителност). Активният е в пясък, като в дизайна. */
+/** Чип за избор (фаза, продължителност): тънък контур; избраният е запълнен с мастило. */
 @Composable
 fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current; val sh = RoundedCornerShape(18.dp)
-    Box(Modifier.press(sh, onClick = onClick).background(if (on) p.warm.copy(alpha = .16f) else p.surface).border(1.dp, if (on) p.warm.copy(alpha = .5f) else p.ink.copy(alpha = .08f), sh).padding(horizontal = 14.dp, vertical = 9.dp)) {
-        Text(text, color = if (on) p.warm else p.muted, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp)
+    val bgc by androidx.compose.animation.animateColorAsState(if (on) p.ink else Color.Transparent, label = "chip")
+    Box(Modifier.press(sh, onClick = onClick).background(bgc).border(1.dp, if (on) p.ink else p.ink.copy(alpha = .22f), sh).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Text(text, color = if (on) p.bg else p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }
 
@@ -132,9 +144,9 @@ fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 fun MoodChip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPal.current; val sh = RoundedCornerShape(20.dp)
-    Box(modifier.press(sh, onClick = onClick).background(if (on) p.mint.copy(alpha = .16f) else p.surface).border(1.dp, if (on) p.mint else p.ink.copy(alpha = .08f), sh).padding(horizontal = 6.dp, vertical = 10.dp),
+    Box(modifier.press(sh, onClick = onClick).background(if (on) p.accentSoft else Color.Transparent).border(1.dp, if (on) p.accent else p.ink.copy(alpha = .22f), sh).padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
-        Text(text, color = if (on) p.mint else p.muted, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        Text(text, color = if (on) p.accent else p.muted, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -147,9 +159,9 @@ fun Btn(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, 
     val p = LocalPal.current; val sh = RoundedCornerShape(if (small) 22.dp else R_BTN)
     val fg = if (ghost || soft) p.ink else p.accentInk
     var m = modifier
-    if (!ghost && !soft && !small) m = m.shadow(14.dp, sh, clip = false, ambientColor = p.accent.copy(alpha = .3f), spotColor = p.accent.copy(alpha = .3f))
+    if (!ghost && !soft && !small) m = m.shadow(10.dp, sh, clip = false, ambientColor = p.accent.copy(alpha = .25f), spotColor = p.accent.copy(alpha = .25f))
     m = m.press(sh, onClick = onClick)
-    m = when { ghost -> m.border(1.dp, p.ink.copy(alpha = .1f), sh); soft -> m.background(p.accentSoft); else -> m.background(Brush.horizontalGradient(listOf(p.btnFrom, p.btnTo))) }
+    m = when { ghost -> m.border(1.dp, p.ink.copy(alpha = .22f), sh); soft -> m.background(p.accentSoft); else -> m.background(Brush.horizontalGradient(listOf(p.btnFrom, p.btnTo))) }
     m = if (small) m.padding(horizontal = 16.dp, vertical = 10.dp) else m.height(58.dp).padding(horizontal = 28.dp)
     Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(if (small) 16.dp else 20.dp)); Spacer(Modifier.width(if (small) 6.dp else 10.dp)) }
@@ -157,25 +169,27 @@ fun Btn(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, 
     }
 }
 
-/** Голям кръгъл бутон 84 с градиент: пусни ↔ пауза. */
+/** Голям кръгъл бутон пусни ↔ пауза – „печат“ с двоен кант. */
 @Composable
 fun Fab(running: Boolean, paused: Boolean = false, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(84.dp).shadow(30.dp, CircleShape, clip = false, ambientColor = p.accent.copy(alpha = .3f), spotColor = p.accent.copy(alpha = .3f))
+    Box(Modifier.size(100.dp).border(1.dp, p.ink.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(82.dp).shadow(16.dp, CircleShape, clip = false, ambientColor = p.accent.copy(alpha = .3f), spotColor = p.accent.copy(alpha = .3f))
         .press(CircleShape, onClick = onClick).background(Brush.horizontalGradient(listOf(p.btnFrom, p.btnTo))), contentAlignment = Alignment.Center) {
         val showPause = running && !paused
         AnimatedContent(showPause, transitionSpec = { (scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) }, label = "fab") { pz ->
-            Icon(if (pz) Fg.pause else Fg.play, if (pz) "Пауза" else "Започни", tint = p.onOrb, modifier = Modifier.size(28.dp))
+            Icon(if (pz) Fg.pause else Fg.play, if (pz) "Пауза" else "Започни", tint = p.accentInk, modifier = Modifier.size(28.dp))
         }
+    }
     }
 }
 
-/** Кръгъл бутон: 60 (или 48), ъгли 30, бяло 92%, рамка 10%. */
+/** Кръгъл бутон: само тънък контур върху хартията, без сянка. */
 @Composable
 fun RoundIcon(icon: ImageVector, on: Boolean = false, desc: String, size: Dp = 60.dp, tint: Color? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(size).softShadow(CircleShape, p).press(CircleShape, enabled = enabled, onClick = onClick)
-        .background(if (on) p.accentSoft else p.surface2).border(1.dp, p.ink.copy(alpha = .10f), CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).press(CircleShape, enabled = enabled, onClick = onClick)
+        .background(if (on) p.accentSoft else Color.Transparent).border(1.dp, if (on) p.accent.copy(alpha = .5f) else p.ink.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
         Icon(icon, desc, tint = (tint ?: if (on) p.accent else p.ink).copy(alpha = if (enabled) 1f else .35f), modifier = Modifier.size(24.dp))
     }
 }
@@ -183,46 +197,47 @@ fun RoundIcon(icon: ImageVector, on: Boolean = false, desc: String, size: Dp = 6
 @Composable
 fun SwitchRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 2.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { B(title); if (sub != null) Text(sub, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 18.sp) }
-        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = Color.White, uncheckedTrackColor = p.ink.copy(alpha = .08f), uncheckedBorderColor = p.ink.copy(alpha = .1f), uncheckedThumbColor = p.muted))
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.accentInk, uncheckedTrackColor = Color.Transparent, uncheckedBorderColor = p.ink.copy(alpha = .25f), uncheckedThumbColor = p.muted))
     }
 }
 
-/** Група редове в обща стъклена рамка. */
+/** Група редове: линия отгоре и отдолу, без кутия – като списък в книга. */
 @Composable
 fun ListBox(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp))) { content() }
+    Column(Modifier.fillMaxWidth()) { Rule(strong = true); content(); Rule() }
 }
 
 /** Ред със значка (като „Следва“ в медитацията). */
 @Composable
 fun RowBtn(icon: ImageVector, title: String, sub: String, trailing: String? = null, tint: Color? = null, onClick: () -> Unit) {
     val p = LocalPal.current; val t = tint ?: p.accent
-    Row(Modifier.fillMaxWidth().press(RoundedCornerShape(0.dp), onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(t.copy(alpha = .18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = t, modifier = Modifier.size(20.dp)) }
+    Row(Modifier.fillMaxWidth().press(RoundedCornerShape(0.dp), onClick = onClick).padding(horizontal = 2.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { Icon(icon, null, tint = t, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) { B(title); Text(sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp) }
+        Column(Modifier.weight(1f)) { Text(title, color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 22.sp); Text(sub, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp) }
         if (trailing != null) Text(trailing, color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         else Icon(Ic.chev, null, tint = p.faint, modifier = Modifier.size(18.dp))
     }
 }
 
-@Composable fun Divider() { val p = LocalPal.current; Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(p.ink.copy(alpha = .06f))) }
+@Composable fun Divider() { val p = LocalPal.current; Box(Modifier.fillMaxWidth().height(1.dp).background(p.line)) }
 
 @Composable
 fun InfoLink(onClick: () -> Unit) {
     val p = LocalPal.current; val sh = RoundedCornerShape(18.dp)
-    Row(Modifier.press(sh, onClick = onClick).background(p.accent.copy(alpha = .12f)).padding(PaddingValues(start = 10.dp, end = 13.dp, top = 7.dp, bottom = 7.dp)), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Ic.info, null, tint = p.accent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-        Text("За какво помага", color = p.accent, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Row(Modifier.press(sh, onClick = onClick).padding(PaddingValues(start = 0.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Ic.info, null, tint = p.accent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(7.dp))
+        Text("За какво помага", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
     }
 }
 
 @Composable fun Note(t: String) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.warm.copy(alpha = .10f)).padding(14.dp)) {
-        Text(t, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 19.sp)
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        Box(Modifier.width(1.dp).fillMaxHeight().background(p.warm)); Spacer(Modifier.width(12.dp))
+        Text(t, color = p.muted, fontFamily = Body, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 2.dp))
     }
 }
 

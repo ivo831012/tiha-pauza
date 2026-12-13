@@ -55,14 +55,14 @@ object Stats { var version by mutableStateOf(0); fun bump() { version++ } }
 
 /** Настройки с автоматично записване. */
 object Prefs {
-    var palette by Persist("p.palette3", "warm")
+    var palette by Persist("p.palette4", "paper")
     /** Последно избраните светла и тъмна палитра – за бутона с луната. */
-    var lastLight by Persist("p.lastLight", "warm")
-    var lastDark by Persist("p.lastDark", "warmnight")
+    var lastLight by Persist("p.lastLight2", "paper")
+    var lastDark by Persist("p.lastDark2", "papernight")
     var name by Persist("p.name", "Иво")
     var favs by Persist("p.favs", "")
     var anim by Persist("p.anim2", "lungs")
-    var headFont by Persist("p.headfont2", "rubik")
+    var headFont by Persist("p.headfont3", "cormorant")
     var voiceOn by PersistB("p.voice", true)
     var gardenRem by PersistB("p.gardenRem", true)
     var gardenAt by Persist("p.gardenAt", "20:00")
