@@ -89,24 +89,20 @@ fun ColumnScope.HubScreen() {
         Kicker("Практики")
         H1("Избери как да спреш за малко", 36.sp, 38.sp)
     }
-    // категориите: текстови раздели с подчертаване, превъртат се хоризонтално
-    Column {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            CATS.forEachIndexed { i, c ->
-                val on = Nav.cat == i
-                val col by androidx.compose.animation.animateColorAsState(if (on) p.ink else p.muted, label = "cc")
-                val line by androidx.compose.animation.core.animateDpAsState(if (on) 2.dp else 0.dp, label = "cl")
-                Column(Modifier.clip(RoundedCornerShape(6.dp)).clickable { Nav.cat = i }.padding(top = 6.dp), horizontalAlignment = Alignment.Start) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CatIcon(i, if (on) p.accent else p.faint, on, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                        Text(c, color = col, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(line).background(p.accent))
-                }
+    // категориите: всичките пет се виждат наведнъж – иконка отгоре, надпис отдолу;
+    // избраната е в градински чай с плътна рамка, за да личи ясно
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CATS.forEachIndexed { i, c ->
+            val on = Nav.cat == i; val sh = RoundedCornerShape(14.dp)
+            val bgc by androidx.compose.animation.animateColorAsState(if (on) p.accent else Color.Transparent, label = "cb")
+            val fg = if (on) p.accentInk else p.ink
+            Column(Modifier.weight(1f).height(84.dp).press(sh) { Nav.cat = i }.background(bgc).border(1.dp, if (on) p.accent else p.ink.copy(alpha = .2f), sh)
+                .padding(horizontal = 2.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                CatIcon(i, if (on) p.accentInk else p.accent, on, Modifier.size(26.dp))
+                Text(c, color = fg, fontFamily = Body, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
             }
         }
-        Rule()
     }
     AnimatedContent(Nav.cat, transitionSpec = { (fadeIn() + slideInHorizontally { if (targetState > initialState) it / 6 else -it / 6 }) togetherWith fadeOut() }, label = "cat") { cat ->
         Column {

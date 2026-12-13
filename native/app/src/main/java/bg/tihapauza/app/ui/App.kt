@@ -81,7 +81,7 @@ object Nav {
 }
 
 private data class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String)
-private val TABS = listOf(Tab(Fg.home, "Начало"), Tab(Fg.practices, "Практики"), Tab(Fg.book, "Дневник"), Tab(Fg.profile, "Профил"))
+private val TABS = listOf(Tab(Fg.homeB, "Начало"), Tab(Fg.practicesB, "Практики"), Tab(Fg.bookB, "Дневник"), Tab(Fg.profileB, "Профил"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,7 +200,7 @@ private fun TabBar() {
                     val col by androidx.compose.animation.animateColorAsState(if (on) p.ink else p.navFg, label = "tc")
                     Column(Modifier.weight(1f).fillMaxHeight().press(RoundedCornerShape(0.dp)) { Nav.go(i) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                        Icon(t.icon, t.label, tint = if (on) p.accent else col, modifier = Modifier.size(22.dp))
+                        Icon(t.icon, t.label, tint = if (on) p.accent else col, modifier = Modifier.size(24.dp))
                         Text(t.label, color = col, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = Body, maxLines = 1, letterSpacing = .2.sp)
                     }
                 }

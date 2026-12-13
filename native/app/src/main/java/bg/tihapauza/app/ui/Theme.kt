@@ -59,7 +59,7 @@ val PAPER = Pal(
     bgTop = c(0xFFF5F1E8), bgMid = c(0xFFF2EDE3), bgBottom = c(0xFFEEE7DA), glowA = c(0xFFDCE4D3), glowB = c(0xFFEEDDBF),
     btnFrom = c(0xFF4F6B54), btnTo = c(0xFF4F6B54), orbHi = c(0xFFC9D8C3), orbMid = c(0xFF7E9C82), orbLo = c(0xFF4F6B54), mint = c(0xFF4F6B54),
     tiles = listOf(c(0xFFD6A68C), c(0xFFE0C795), c(0xFFC4BCD6), c(0xFFB5C7AC), c(0xFFB3C5CB), c(0xFFDCB4A8)),
-    tileInk = c(0xFF22261F), navBg = c(0xFFF2EDE3), navFg = c(0xFFA3A394),
+    tileInk = c(0xFF22261F), navBg = c(0xFFF2EDE3), navFg = c(0xFF7C7F72),
 )
 /** Същата книга на тъмно – за вечерта и заспиването. */
 val PAPER_NIGHT = Pal(
@@ -69,7 +69,7 @@ val PAPER_NIGHT = Pal(
     bgTop = c(0xFF1C1E19), bgMid = c(0xFF191B17), bgBottom = c(0xFF151713), glowA = c(0xFF2C3A2D), glowB = c(0xFF3A3122),
     btnFrom = c(0xFF9DB59F), btnTo = c(0xFF9DB59F), orbHi = c(0xFFDCE7D9), orbMid = c(0xFF9DB59F), orbLo = c(0xFF6D8A70), mint = c(0xFF9DB59F),
     tiles = listOf(c(0xFFC49A84), c(0xFFCDB582), c(0xFFA9A1C0), c(0xFF9DB197), c(0xFF9CB0B6), c(0xFFC6A096)),
-    tileInk = c(0xFF1B1D18), navBg = c(0xFF191B17), navFg = c(0xFF6E7166),
+    tileInk = c(0xFF1B1D18), navBg = c(0xFF191B17), navFg = c(0xFF8E9083),
 )
 
 /** „Топло и цветно“ – предишната визия (одобрения макет). */

@@ -89,13 +89,14 @@ object Voice {
             if (keep.isNotEmpty()) Store.putStr("p.enKeep", keep.joinToString("|"))
         }
         voices.clear()
+        // Остават само два гласа: Калина (записан български) и американският английски.
         if (clips.isNotEmpty()) voices.add(kalinaItem)
-        bg.forEach { v -> voices.add(VoiceItem(v.name, "bg", "BG", v.isNetworkConnectionRequired,
-            if (v.isNetworkConnectionRequired) "Онлайн глас" else "Офлайн глас",
-            if (v.isNetworkConnectionRequired) "Най-естествен, нужен е интернет" else "Работи и без интернет")) }
-        en.filter { it.name in keep }.forEach { v -> voices.add(VoiceItem(v.name, "en", v.locale.country, v.isNetworkConnectionRequired,
+        else bg.take(1).forEach { v -> voices.add(VoiceItem(v.name, "bg", "BG", v.isNetworkConnectionRequired, "Български глас", "Гласът на телефона")) }
+        en.filter { it.name in keep && it.locale?.country == "US" }.forEach { v -> voices.add(VoiceItem(v.name, "en", v.locale.country, v.isNetworkConnectionRequired,
             if (v.locale.country == "GB") "Британски английски" else "Американски английски",
             if (v.isNetworkConnectionRequired) "Онлайн глас" else "Работи и без интернет")) }
+        // избран глас, който вече го няма (стар български или британски) → обратно на Калина
+        if (voices.isNotEmpty() && Prefs.ttsVoice.isNotEmpty() && voices.none { it.name == Prefs.ttsVoice }) Prefs.ttsVoice = ""
     }
 
     private val kalinaItem = VoiceItem(KALINA, "bg", "BG", false, "Калина", "Записан естествен глас, работи и без интернет")

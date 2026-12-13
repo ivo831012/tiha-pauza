@@ -192,7 +192,7 @@ private fun startBreath(p: Pattern) {
                 if (idx == 0) { if (el() >= total - .2) return@start true; cyc++; BreathUi.cycle = "Цикъл $cyc от $cycles" }
                 val target = when (ph.kind) { "in" -> if (hasIn2) .82 else 1.0; "in2" -> 1.0; "hold" -> b.value(Session.clock()).first; else -> 0.0 }
                 b.set(target, ph.sec, idx, Session.clock()); BreathUi.phase = phaseName(ph.kind); BreathUi.phaseSub = PHASE_SUB[ph.kind] ?: ""; BreathUi.phaseIdx = idx
-                Sound.tone(if (ph.kind.startsWith("in")) 440.0 else if (ph.kind == "hold") 392.0 else 330.0, .6, .05)
+                Sound.chime(ph.kind)
                 Haptic.breath(if (ph.kind == "in") "in" else if (ph.kind.startsWith("out")) "out" else "hold")
                 if (cyc <= 3 && ph.sec >= 2.5) launch { Voice.say(phaseName(ph.kind) + ".") }
                 val end = Session.clock() + (ph.sec * 1e9).toLong()

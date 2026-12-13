@@ -45,6 +45,24 @@ object Sound {
         }
         play(s)
     }
+    /**
+     * Нежен звън при смяна на фазата на дъха: мек удар с обертон и дълго затихване.
+     * Вдишване – по-висок, задържане – среден, издишване – по-нисък. Честотите са над 500 Hz,
+     * за да се чуват и от малкия високоговорител на телефона. Без глас е по-силен.
+     */
+    fun chime(kind: String, soft: Boolean = false) {
+        val f = when { kind.startsWith("in") -> 880.0; kind == "hold" -> 740.0; else -> 587.0 }
+        val base = if (bg.tihapauza.app.data.Prefs.voiceOn) .07 else .14
+        val vol = if (soft) base * .6 else base
+        val dur = 1.4; val n = (RATE * dur).toInt(); val s = ShortArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            val env = (t / 0.012).coerceAtMost(1.0) * exp(-t * 3.2)
+            val v = sin(2 * PI * f * t) + .28 * sin(2 * PI * f * 2.01 * t) * exp(-t * 4.0) + .1 * sin(2 * PI * f * 3.0 * t) * exp(-t * 7.0)
+            s[i] = (v * env * vol * 32767 * .75).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        play(s)
+    }
     /** Тон при смяна на фазата. Без глас е по-силен, за да се чува ясно. */
     fun tone(freq: Double, dur: Double = 0.5, vol0: Double = 0.06) {
         val vol = if (bg.tihapauza.app.data.Prefs.voiceOn) vol0 else (vol0 * 3.2).coerceAtMost(.2)
@@ -68,9 +86,9 @@ object Haptic {
     fun breath(kind: String) {
         if (!Prefs.vib) return
         when (kind) {
-            "in" -> fx(VibrationEffect.createOneShot(220, 160))
-            "out" -> fx(VibrationEffect.createWaveform(longArrayOf(0, 70, 90, 70), intArrayOf(0, 200, 0, 200), -1))
-            else -> fx(VibrationEffect.createOneShot(35, 120))
+            "in" -> fx(VibrationEffect.createOneShot(260, 255))
+            "out" -> fx(VibrationEffect.createWaveform(longArrayOf(0, 90, 90, 90), intArrayOf(0, 255, 0, 255), -1))
+            else -> fx(VibrationEffect.createOneShot(70, 230))
         }
     }
 }

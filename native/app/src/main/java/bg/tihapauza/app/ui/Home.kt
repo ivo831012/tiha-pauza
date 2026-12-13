@@ -43,7 +43,7 @@ import java.time.LocalTime
 fun weekMinutes(): Int = (0..6).sumOf { Store.minutesOn(LocalDate.now().minusDays(it.toLong())) }.toInt()
 
 /**
- * Начало, подредено по реалния поток: дата и поздрав → как си → една препоръка (главното действие)
+ * Начало, подредено по реалния поток: дата и поздрав → една препоръка (главното действие)
  * → четирите входа като списък → градинката. Една-единствена повдигната карта – препоръката.
  */
 @Composable
@@ -64,20 +64,6 @@ fun ColumnScope.HomeScreen() {
             if (p.dark) { Prefs.lastDark = Prefs.palette; Prefs.palette = Prefs.lastLight } else { Prefs.lastLight = Prefs.palette; Prefs.palette = Prefs.lastDark }
         }
         Avatar(42.dp) { Nav.go(3) }
-    }
-
-    // как си днес – ред между две линии, без кутия
-    val today = Mood.today()
-    Column {
-        Rule(strong = true)
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Как си днес?", color = p.ink, fontFamily = Display, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Medium, fontSize = 23.sp)
-                Text(if (today != null) Mood.name(today) else "Докосни лице", color = p.muted, fontFamily = Body, fontSize = 12.sp)
-            }
-            FaceRow(today, 32.dp, 6.dp) { m -> CheckinUi.mood = m; Nav.open("checkin") }
-        }
-        Rule()
     }
 
     // препоръка за сега – главното действие и единствената повдигната карта
