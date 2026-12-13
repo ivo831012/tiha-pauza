@@ -101,8 +101,9 @@ fun ColumnScope.DoneScreen() {
 @Composable
 fun StatTile(modifier: Modifier, value: String, label: String, color: Color) {
     val p = LocalPal.current
-    Column(modifier.glass(RoundedCornerShape(22.dp), shadow = false).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(value, color = color, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+    // клетка от „регистъра“: голямо серифно число и тих надпис, без кутия
+    Column(modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, color = p.ink, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 32.sp, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "lnum, tnum"))
         Text(label, color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp)
     }
 }

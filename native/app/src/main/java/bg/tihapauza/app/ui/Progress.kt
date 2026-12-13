@@ -55,12 +55,11 @@ fun ColumnScope.ProgressScreen() {
     val p = LocalPal.current
     Stats.version
     val now = LocalDate.now()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Дневник", color = p.ink, fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
-            Text("Как се чувстваш тази седмица", color = p.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Kicker("Дневник"); H1("Как се чувстваш тази седмица", 36.sp, 38.sp)
         }
-        Avatar(46.dp) { Nav.go(3) }
+        Avatar(42.dp) { Nav.go(3) }
     }
 
     // настроение по дни
@@ -85,17 +84,20 @@ fun ColumnScope.ProgressScreen() {
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column { Rule(strong = true)
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         val s = Store.streak()
         StatTile(Modifier.weight(1f), "$s ${if (s == 1) "ден" else "дни"}", "подред", p.accent)
         StatTile(Modifier.weight(1f), "${weekMinutes()} мин", "тази седмица", p.warm)
         StatTile(Modifier.weight(1f), "${Store.totalSessions()}", "паузи общо", p.mint)
     }
+    Rule() }
     GardenCard()
     // дневник с благодарности и програмата
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tile("Три добри неща", "Благодарности", p.tiles[3], "sit", Modifier.weight(1f), 130) { JournalUi.mode = 0; Nav.open("journal") }
-        Tile("Вечерен преглед", "Преди сън", p.tiles[2], "moon", Modifier.weight(1f), 130) { JournalUi.mode = 1; Nav.open("journal") }
+    Column {
+        Rule(strong = true)
+        EntryRow("Три добри неща", "Благодарности", p.tiles[3], "sit") { JournalUi.mode = 0; Nav.open("journal") }; Rule()
+        EntryRow("Вечерен преглед", "Преди сън", p.tiles[2], "moon") { JournalUi.mode = 1; Nav.open("journal") }; Rule()
     }
     val pd = Program.done().length()
     if (pd < Content.program.size) RowCard("7 дни за начало", "$pd от ${Content.program.size} дни · ${Content.program.firstOrNull { !Program.done().has("${it.d}") }?.title ?: ""}") { Nav.open("program") }

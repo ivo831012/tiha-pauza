@@ -132,7 +132,7 @@ class ScreensTest {
         listOf("schulte", "seq", "nback", "stroop", "pairs").forEach { g -> BrainUi.game = g; Nav.open("brain"); shot("13-igra-$g") }
         BrainUi.game = null
         JournalUi.mode = 1; Nav.open("journal"); shot("14-vecheren")
-        Prefs.palette = "warmnight"; Nav.go(0); shot("11-nachalo-noshtem")
+        Prefs.palette = "papernight"; Nav.go(0); shot("11-nachalo-noshtem")
         Nav.go(1); shot("11-praktiki-noshtem")
         Nav.open("breathe"); shot("11-dishane-noshtem")
     }
