@@ -43,7 +43,7 @@ object Reminders {
     fun items(): List<Item> {
         val out = mutableListOf<Item>()
         if (Prefs.daily) { val (h, m) = hm(Prefs.dailyAt); out += Item(DAILY, "Тиха пауза", "Време е за няколко спокойни вдишвания.", "breathe", h, m) }
-        if (Prefs.gardenRem) { val (h, m) = hm(Prefs.gardenAt); out += Item(GARDEN, "Градинката", "", "garden", h, m) }
+        if (Prefs.gardenRem) { val (h, m) = hm(Prefs.gardenAt); out += Item(GARDEN, "Тефтерът", "", "garden", h, m) }
         if (Prefs.eyesRem) {
             val from = Prefs.eyesFrom.toIntOrNull() ?: 9; val to = Prefs.eyesTo.toIntOrNull() ?: 18; var i = 0
             for (h in from until to) for (m in listOf(20, 40, 0)) {
@@ -112,7 +112,7 @@ class ReminderReceiver : BroadcastReceiver() {
         Store.init(c)
         val id = i.getIntExtra("id", 0); val h = i.getIntExtra("h", -1)
         if (id == Reminders.GARDEN) {
-            // градинката: текстът се решава сега и не се показва, ако цветето вече е цъфнало
+            // тефтерът: текстът се решава сега и не се показва, ако денят вече е пълен
             bg.tihapauza.app.data.Garden.reminderText()?.let { (t, b) -> Reminders.show(c, id, t, b, "garden") }
         } else Reminders.show(c, id, i.getStringExtra("title") ?: "Тиха пауза", i.getStringExtra("body") ?: "", i.getStringExtra("go") ?: "breathe")
         // повтарящите се си насрочват следващия път
