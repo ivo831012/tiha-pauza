@@ -143,7 +143,7 @@ private fun stateOf(day: LocalDate, kinds: Set<Int>): StampState {
     return when { kinds.isNotEmpty() -> StampState.STAMP; day.isAfter(today) -> StampState.FUTURE; day == today -> StampState.TODAY; else -> StampState.EMPTY }
 }
 
-/** Ред от седем дни (понеделник – неделя) с печатите им. */
+/** Ред от седем поредни дни с печатите им. */
 @Composable
 private fun WeekRow(monday: LocalDate, ev: List<Garden.Ev>, cell: Dp, labels: Boolean) {
     val p = LocalPal.current
@@ -151,7 +151,7 @@ private fun WeekRow(monday: LocalDate, ev: List<Garden.Ev>, cell: Dp, labels: Bo
         for (i in 0 until 7) {
             val day = monday.plusDays(i.toLong()); val k = Garden.petalsOn(day, ev)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (labels) Text(WEEK[i], color = if (day == LocalDate.now()) p.ink else p.muted, fontFamily = Body,
+                if (labels) Text(WEEK[day.dayOfWeek.value - 1], color = if (day == LocalDate.now()) p.ink else p.muted, fontFamily = Body,
                     fontWeight = if (day == LocalDate.now()) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp)
                 Stamp(k, stateOf(day, k), day, Modifier.size(cell))
             }
@@ -172,10 +172,11 @@ fun GardenCard(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().press(sh) { Nav.open("garden") }.background(p.surface).border(1.dp, p.line, sh)
         .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow("Тефтер · тази седмица"); Spacer(Modifier.weight(1f))
+            Eyebrow("Тефтер · последните 7 дни"); Spacer(Modifier.weight(1f))
             if (st.days > 0) Text("${st.days} ${if (st.days == 1) "ден" else "дни"} подред", color = p.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         }
-        WeekRow(mondayOf(LocalDate.now()), ev, 38.dp, labels = true)
+        // последните седем дни, днес е най-вдясно – така поредицата се вижда и в понеделник
+        WeekRow(LocalDate.now().minusDays(6), ev, 38.dp, labels = true)
         Rule()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$d", color = p.ink, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 24.sp, style = numStyle())
