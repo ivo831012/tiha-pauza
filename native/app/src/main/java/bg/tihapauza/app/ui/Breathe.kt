@@ -69,7 +69,7 @@ private val DURS = listOf("1" to "1 мин", "c4" to "4 цикъла", "3" to "3
 fun fmt(sec: Double): String { val s = ceil(sec.coerceAtLeast(0.0)).toInt(); return "%02d:%02d".format(s / 60, s % 60) }
 
 private fun pattern() = Content.patterns.firstOrNull { it.id == Prefs.breathPat } ?: Content.patterns.first()
-private fun durLabel(p: Pattern) = if (p.special) "${Prefs.whRounds} рунда × ${Prefs.whBreaths}" else DURS.firstOrNull { it.first == Prefs.breathDur }?.second ?: "3 мин"
+private fun durLabel(p: Pattern) = if (p.id == "ladder") "6 нива" else if (p.special) "${Prefs.whRounds} рунда × ${Prefs.whBreaths}" else DURS.firstOrNull { it.first == Prefs.breathDur }?.second ?: "3 мин"
 private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to "още малко, отгоре", "in3" to "и последна глътка", "in4" to "кратка глътка през носа", "hum" to "устните са затворени, бръмчиш при издишване", "hold" to "спокойно, без напрежение", "out" to "бавно и докрай", "outm" to "през устата, с леко „шшш“")
 private fun phaseName(k: String) = Content.phaseName[k] ?: k
 private fun secs(x: Double) = if (x % 1.0 == 0.0) x.toInt().toString() else x.toString().replace('.', ',')
@@ -103,7 +103,7 @@ fun ColumnScope.BreatheScreen() {
     // карта на цикъла: линия на дъха с точка, която върви по нея
     val bs = BreathUi.breath
     val (_, ff) = bs.value(if (now == 0L) System.nanoTime() else Session.clock())
-    BreathMap(if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases, if (running && BreathUi.phaseIdx >= 0) BreathUi.phaseIdx else -1, ff.toFloat(), Modifier.fillMaxWidth().height(58.dp))
+    BreathMap(if (p.id == "ladder" && running) bs.phases else if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases, if (running && BreathUi.phaseIdx >= 0) BreathUi.phaseIdx else -1, ff.toFloat(), Modifier.fillMaxWidth().height(58.dp))
     // сфера с прогрес по реалното време: заема цялото свободно място
     val b = BreathUi.breath.value(if (now == 0L) System.nanoTime() else Session.clock()).first.toFloat()
     val tapMod = if (BreathUi.waitingTap) Modifier.clickable(remember { MutableInteractionSource() }, null) { BreathUi.tap?.complete(Unit) } else Modifier
@@ -121,9 +121,12 @@ fun ColumnScope.BreatheScreen() {
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     else {
         // колко да трае – винаги се вижда, преди да започнеш
-        Text(if (p.special) "Колко рунда" else "Колко време", color = pl.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+        if (p.id == "ladder") Text("6 нива по 5 дишания · около 3½ мин", color = pl.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        if (p.special) {
+        else Text(if (p.special) "Колко рунда" else "Колко време", color = pl.muted, fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        if (p.id == "ladder") Unit
+        else if (p.special) {
             val r = listOf("2", "3", "4")
             Segments(r.map { "$it рунда" }, r.indexOf(Prefs.whRounds)) { Prefs.whRounds = r[it] }
         } else {
@@ -170,7 +173,7 @@ private fun ColumnScope.BreathSheet() {
     Btn("Готово", Modifier.fillMaxWidth()) { Nav.sheet = null }
 }
 
-private fun start(p: Pattern) = if (p.special) startWimHof() else startBreath(p)
+private fun start(p: Pattern) = if (p.special) startWimHof() else if (p.id == "ladder") startLadder() else startBreath(p)
 
 private fun finishTo(done: Boolean, sec: Double, title: String) {
     BreathUi.reset()
@@ -303,5 +306,40 @@ private fun BreathMap(phases: List<Phase>, idx: Int, f: Float, modifier: Modifie
             pl.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         drawCircle(pl.accent.copy(alpha = .25f), 9.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
         drawCircle(pl.accent, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
+    }
+}
+
+/** Стълба: вдишване и издишване по 1…6 секунди, по 5 дишания на ниво. */
+private fun startLadder() {
+    val reps = 5; val total = (1..6).sumOf { it * 2.0 * reps }
+    val b = BreathUi.breath
+    Session.start("breathe", onEnd = { done, sec ->
+        finishTo(done, sec, "Стълба"); if (done) { Sound.bell(528.0, 3.5); Session.scope.launch { Voice.say(Content.say["breathDone"] ?: "") } }
+    }) {
+        BreathUi.progress = 0f; BreathUi.phase = "Издишай всичко"; BreathUi.phaseSub = "отпусни раменете"; BreathUi.count = ""
+        Sound.bell(528.0, 2.5, .15); val intro = launch { Voice.say(Content.say["breathStart"] ?: "") }
+        b.set(0.0, 2.4, 0, Session.clock()); Session.sleepFor(2600); intro.join(); Session.sleepFor(300)
+        val t0 = Session.clock(); fun el() = (Session.clock() - t0) / 1e9
+        for (lv in 1..6) {
+            val phases = listOf(Phase("in", lv.toDouble()), Phase("out", lv.toDouble())); b.phases = phases
+            launch { Voice.say(Content.say["lad$lv"] ?: "") }; Sound.bell(660.0, 1.6, .12)
+            for (r in 1..reps) {
+                BreathUi.cycle = "Ниво $lv · $r от $reps"
+                for ((idx, ph) in phases.withIndex()) {
+                    b.set(if (idx == 0) 1.0 else 0.0, ph.sec, idx, Session.clock())
+                    BreathUi.phase = phaseName(ph.kind); BreathUi.phaseSub = "$lv с"; BreathUi.phaseIdx = idx
+                    Sound.chime(ph.kind, loud = lv > 1 || !Prefs.voiceOn)
+                    if (ph.sec >= 2.5) Sound.swell(ph.kind, ph.sec)
+                    Haptic.breath(if (idx == 0) "in" else "out")
+                    val end = Session.clock() + (ph.sec * 1e9).toLong()
+                    while (Session.clock() < end) {
+                        BreathUi.count = ceil((end - Session.clock()) / 1e9).toInt().coerceAtLeast(1).toString()
+                        BreathUi.progress = (el() / total).toFloat().coerceIn(0f, 1f); BreathUi.left = fmt(total - el()) + " остават"
+                        Session.gate(); Session.sleepFor(100)
+                    }
+                }
+            }
+        }
+        true
     }
 }
