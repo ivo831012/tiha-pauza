@@ -51,7 +51,7 @@ object Sound {
      * за да се чуват и от малкия високоговорител на телефона. Без глас е по-силен.
      */
     fun chime(kind: String, soft: Boolean = false, loud: Boolean = false) {
-        val f = when (kind) { "in" -> 880.0; "in2" -> 988.0; "in3" -> 1109.0; "hold" -> 740.0; else -> 587.0 }
+        val f = when (kind) { "in" -> 880.0; "in2" -> 988.0; "in3" -> 1109.0; "in4" -> 988.0; "hold" -> 740.0; else -> 587.0 }
         val base = if (bg.tihapauza.app.data.Prefs.voiceOn && !loud) .07 else .14
         val vol = if (soft) base * .6 else base
         val dur = 1.4; val n = (RATE * dur).toInt(); val s = ShortArray(n)
