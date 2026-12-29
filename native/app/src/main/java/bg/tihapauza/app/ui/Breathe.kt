@@ -86,7 +86,7 @@ fun ColumnScope.BreatheScreen() {
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) withFrameNanos { now = it } }
 
-    TopBar(if (p.special) "Wim Hof" else p.name.let { if (it.first().isDigit()) "Дишане $it" else it },
+    TopBar(if (p.special) "Wim Hof" else p.name.let { if (Regex("^[0-9]+-[0-9]").containsMatchIn(it)) "Дишане $it" else it },
         if (running) BreathUi.cycle else "${durLabel(p)} · смени",
         action = Fg.sound, actionOn = !Prefs.voiceOn, onTitle = { if (!running) Nav.sheet = { BreathSheet() } }) {
         Prefs.voiceOn = !Prefs.voiceOn; if (!Prefs.voiceOn) Voice.hush(); Nav.say(if (Prefs.voiceOn) "Гласът е включен" else "Гласът е изключен")
@@ -279,31 +279,39 @@ private fun BreathMap(phases: List<Phase>, idx: Int, f: Float, modifier: Modifie
     androidx.compose.foundation.Canvas(modifier) {
         val total = phases.sumOf { it.sec }.toFloat(); val top = 18.dp.toPx(); val bot = size.height - 4.dp.toPx()
         fun y(v: Float) = bot - (bot - top) * v
-        val pts = ArrayList<androidx.compose.ui.geometry.Offset>(); var lv = 0f; var acc = 0f; var k = 0
-        pts += androidx.compose.ui.geometry.Offset(0f, y(0f))
-        val ends = phases.map { ph ->
+        // всяка фаза: x0, x1, от, до; при глътки първо изкачване, после кратко плато (стъпало)
+        val segs = ArrayList<FloatArray>(); var lv = 0f; var acc = 0f; var k = 0
+        phases.forEach { ph ->
             val to = when { ph.kind.startsWith("in") -> steps.getOrElse(k++) { 1f }; ph.kind == "hold" -> lv; else -> 0f }
-            acc += ph.sec.toFloat(); val x = size.width * acc / total
-            pts += androidx.compose.ui.geometry.Offset(x, y(to)); val from = lv; lv = to; Triple(from, to, x)
+            val x0 = size.width * acc / total; acc += ph.sec.toFloat(); val x1 = size.width * acc / total
+            segs += floatArrayOf(x0, x1, lv, to, if (ins > 1 && ph.kind.startsWith("in")) 1f else 0f); lv = to
         }
+        fun at(i: Int, f: Float): androidx.compose.ui.geometry.Offset {
+            val g = segs[i]; val x = g[0] + (g[1] - g[0]) * f
+            val u = if (g[4] > 0f) (f / .6f).coerceAtMost(1f) else f
+            return androidx.compose.ui.geometry.Offset(x, y(g[2] + (g[3] - g[2]) * ease(u.toDouble()).toFloat()))
+        }
+        val pts = ArrayList<androidx.compose.ui.geometry.Offset>()
+        segs.indices.forEach { i -> val n = if (segs[i][4] > 0f) 12 else 16; for (j in (if (i == 0) 0 else 1)..n) pts += at(i, j / n.toFloat()) }
         val path = androidx.compose.ui.graphics.Path().apply { pts.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
         drawPath(path, pl.ink.copy(alpha = .22f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         // надписи
         phases.forEachIndexed { i, ph ->
-            val x0 = pts[i].x; val x1 = pts[i + 1].x
+            val x0 = segs[i][0]; val x1 = segs[i][1]
             if (x1 - x0 > 26.dp.toPx()) {
                 val label = if (ins > 1 && ph.kind.startsWith("in")) "глътка" else if (ph.kind == "hum") "бръмчене" else (Content.phaseName[ph.kind] ?: ph.kind).substringBefore(' ').lowercase()
                 val r = tm.measure(label, androidx.compose.ui.text.TextStyle(color = if (i == idx) pl.accent else pl.muted, fontSize = 11.sp, fontFamily = Body))
-                drawText(r, topLeft = androidx.compose.ui.geometry.Offset((x0 + x1) / 2 - r.size.width / 2, minOf(pts[i].y, pts[i + 1].y) - r.size.height - 2.dp.toPx()))
+                drawText(r, topLeft = androidx.compose.ui.geometry.Offset((x0 + x1) / 2 - r.size.width / 2, y(maxOf(segs[i][2], segs[i][3])) - r.size.height - 2.dp.toPx()))
             }
         }
         // точката
-        val (px, py) = if (idx < 0) 0f to y(0f) else {
-            val a = pts[idx]; val b = pts[idx + 1]; val e = ease(f.toDouble()).toFloat()
-            (a.x + (b.x - a.x) * f) to (a.y + (b.y - a.y) * e)
+        val dotAt = if (idx < 0) at(0, 0f) else at(idx, f)
+        val px = dotAt.x; val py = dotAt.y
+        if (idx >= 0) {
+            val done = androidx.compose.ui.graphics.Path(); var first = true
+            for (i in 0..idx) { val n = 16; for (j in 0..n) { val q = at(i, if (i == idx) f * j / n else j / n.toFloat()); if (first) { done.moveTo(q.x, q.y); first = false } else done.lineTo(q.x, q.y) } }
+            drawPath(done, pl.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         }
-        if (idx >= 0) drawPath(androidx.compose.ui.graphics.Path().apply { pts.take(idx + 1).forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }; lineTo(px, py) },
-            pl.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         drawCircle(pl.accent.copy(alpha = .25f), 9.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
         drawCircle(pl.accent, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
     }
