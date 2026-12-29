@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,7 +70,7 @@ fun fmt(sec: Double): String { val s = ceil(sec.coerceAtLeast(0.0)).toInt(); ret
 
 private fun pattern() = Content.patterns.firstOrNull { it.id == Prefs.breathPat } ?: Content.patterns.first()
 private fun durLabel(p: Pattern) = if (p.special) "${Prefs.whRounds} рунда × ${Prefs.whBreaths}" else DURS.firstOrNull { it.first == Prefs.breathDur }?.second ?: "3 мин"
-private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to "още малко, отгоре", "hold" to "спокойно, без напрежение", "out" to "бавно и докрай", "outm" to "през устата, с леко „шшш“")
+private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to "още малко, отгоре", "in3" to "и последна глътка", "hold" to "спокойно, без напрежение", "out" to "бавно и докрай", "outm" to "през устата, с леко „шшш“")
 private fun phaseName(k: String) = Content.phaseName[k] ?: k
 private fun secs(x: Double) = if (x % 1.0 == 0.0) x.toInt().toString() else x.toString().replace('.', ',')
 
@@ -99,6 +100,10 @@ fun ColumnScope.BreatheScreen() {
             Text(s, color = pl.muted, fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
+    // карта на цикъла: линия на дъха с точка, която върви по нея
+    val bs = BreathUi.breath
+    val (_, ff) = bs.value(if (now == 0L) System.nanoTime() else Session.clock())
+    BreathMap(if (p.special) listOf(Phase("in", 1.6), Phase("out", 1.4)) else p.phases, if (running && BreathUi.phaseIdx >= 0) BreathUi.phaseIdx else -1, ff.toFloat(), Modifier.fillMaxWidth().height(58.dp))
     // сфера с прогрес по реалното време: заема цялото свободно място
     val b = BreathUi.breath.value(if (now == 0L) System.nanoTime() else Session.clock()).first.toFloat()
     val tapMod = if (BreathUi.waitingTap) Modifier.clickable(remember { MutableInteractionSource() }, null) { BreathUi.tap?.complete(Unit) } else Modifier
@@ -176,7 +181,9 @@ private fun startBreath(p: Pattern) {
     val cl = p.phases.sumOf { it.sec }
     val total = if (Prefs.breathDur == "c4") cl * 4 else maxOf(cl, ((Prefs.breathDur.toDoubleOrNull() ?: 3.0) * 60 / cl).roundToInt() * cl)
     val cycles = (total / cl).roundToInt()
-    val hasIn2 = p.phases.any { it.kind == "in2" }
+    // при няколко вдишвания подред дробовете се пълнят на стъпала
+    val ins = p.phases.count { it.kind.startsWith("in") }
+    val steps = when (ins) { 2 -> listOf(.82, 1.0); 3 -> listOf(.45, .75, 1.0); else -> listOf(1.0) }
     val b = BreathUi.breath; b.phases = p.phases
     Session.start("breathe", onEnd = { done, sec ->
         if (done && Prefs.sleepAfter) { BreathUi.reset(); Sound.bell(528.0, 3.5); Nav.show("sleep"); startSleep(true) }
@@ -190,10 +197,17 @@ private fun startBreath(p: Pattern) {
         while (true) {
             for ((idx, ph) in p.phases.withIndex()) {
                 if (idx == 0) { if (el() >= total - .2) return@start true; cyc++; BreathUi.cycle = "Цикъл $cyc от $cycles" }
-                val target = when (ph.kind) { "in" -> if (hasIn2) .82 else 1.0; "in2" -> 1.0; "hold" -> b.value(Session.clock()).first; else -> 0.0 }
+                val target = when {
+                    ph.kind.startsWith("in") -> steps.getOrElse(p.phases.take(idx + 1).count { it.kind.startsWith("in") } - 1) { 1.0 }
+                    ph.kind == "hold" -> b.value(Session.clock()).first
+                    else -> 0.0
+                }
                 b.set(target, ph.sec, idx, Session.clock()); BreathUi.phase = phaseName(ph.kind); BreathUi.phaseSub = PHASE_SUB[ph.kind] ?: ""; BreathUi.phaseIdx = idx
-                Sound.chime(ph.kind)
-                Haptic.breath(if (ph.kind == "in") "in" else if (ph.kind.startsWith("out")) "out" else "hold")
+                // първите 3 цикъла води гласът; после звуците поемат и стават по-ясни
+                val guided = cyc <= 3 && Prefs.voiceOn
+                Sound.chime(ph.kind, loud = !guided)
+                if (!guided && ph.sec >= 2.5 && ph.kind != "hold") Sound.swell(ph.kind, ph.sec)
+                Haptic.breath(if (ph.kind.startsWith("in")) "in" else if (ph.kind.startsWith("out")) "out" else "hold")
                 if (cyc <= 3 && ph.sec >= 2.5) launch { Voice.say(phaseName(ph.kind) + ".") }
                 val end = Session.clock() + (ph.sec * 1e9).toLong()
                 while (Session.clock() < end) {
@@ -249,5 +263,45 @@ private fun startWimHof() {
             BreathUi.progress = r / rounds.toFloat()
         }
         true
+    }
+}
+
+/** Линията на един цикъл: стъпала при вдишване, плато при задържане, спад при издишване; точката показва къде си. */
+@Composable
+private fun BreathMap(phases: List<Phase>, idx: Int, f: Float, modifier: Modifier) {
+    val pl = LocalPal.current
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val ins = phases.count { it.kind.startsWith("in") }
+    val steps = when (ins) { 2 -> listOf(.82f, 1f); 3 -> listOf(.45f, .75f, 1f); else -> listOf(1f) }
+    androidx.compose.foundation.Canvas(modifier) {
+        val total = phases.sumOf { it.sec }.toFloat(); val top = 18.dp.toPx(); val bot = size.height - 4.dp.toPx()
+        fun y(v: Float) = bot - (bot - top) * v
+        val pts = ArrayList<androidx.compose.ui.geometry.Offset>(); var lv = 0f; var acc = 0f; var k = 0
+        pts += androidx.compose.ui.geometry.Offset(0f, y(0f))
+        val ends = phases.map { ph ->
+            val to = when { ph.kind.startsWith("in") -> steps.getOrElse(k++) { 1f }; ph.kind == "hold" -> lv; else -> 0f }
+            acc += ph.sec.toFloat(); val x = size.width * acc / total
+            pts += androidx.compose.ui.geometry.Offset(x, y(to)); val from = lv; lv = to; Triple(from, to, x)
+        }
+        val path = androidx.compose.ui.graphics.Path().apply { pts.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+        drawPath(path, pl.ink.copy(alpha = .22f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        // надписи
+        phases.forEachIndexed { i, ph ->
+            val x0 = pts[i].x; val x1 = pts[i + 1].x
+            if (x1 - x0 > 26.dp.toPx()) {
+                val label = (Content.phaseName[ph.kind] ?: ph.kind).substringBefore(' ').lowercase()
+                val r = tm.measure(label, androidx.compose.ui.text.TextStyle(color = if (i == idx) pl.accent else pl.muted, fontSize = 11.sp, fontFamily = Body))
+                drawText(r, topLeft = androidx.compose.ui.geometry.Offset((x0 + x1) / 2 - r.size.width / 2, minOf(pts[i].y, pts[i + 1].y) - r.size.height - 2.dp.toPx()))
+            }
+        }
+        // точката
+        val (px, py) = if (idx < 0) 0f to y(0f) else {
+            val a = pts[idx]; val b = pts[idx + 1]; val e = ease(f.toDouble()).toFloat()
+            (a.x + (b.x - a.x) * f) to (a.y + (b.y - a.y) * e)
+        }
+        if (idx >= 0) drawPath(androidx.compose.ui.graphics.Path().apply { pts.take(idx + 1).forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }; lineTo(px, py) },
+            pl.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(pl.accent.copy(alpha = .25f), 9.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
+        drawCircle(pl.accent, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(px.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), py))
     }
 }

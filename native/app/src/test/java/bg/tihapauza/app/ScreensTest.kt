@@ -120,6 +120,7 @@ class ScreensTest {
         Nav.open("eyes"); shot("08-ochi")
         bg.tihapauza.app.ui.EyeUi.nb = true; Nav.open("eyes"); shot("17-ochi-norbekov"); bg.tihapauza.app.ui.EyeUi.nb = false
         for (r in listOf("desk", "back", "morning", "night")) { Prefs.stretchProg = r; Nav.open("stretch"); shot("19-razt-$r") }
+        Prefs.breathPat = "sip"; Nav.open("breathe"); shot("20-dishane-glatki")
         Prefs.anim = "nose"; Prefs.breathPat = "478"; Nav.open("breathe"); shot("20-dishane-nos"); Prefs.anim = "lungs"
         for (m in listOf("space", "kind", "shuffle")) { Prefs.medType = m; Nav.open("meditate"); shot("18-med-$m") }
         bg.tihapauza.app.data.Garden.add("breathe", 300.0, true)

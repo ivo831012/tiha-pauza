@@ -50,9 +50,9 @@ object Sound {
      * Вдишване – по-висок, задържане – среден, издишване – по-нисък. Честотите са над 500 Hz,
      * за да се чуват и от малкия високоговорител на телефона. Без глас е по-силен.
      */
-    fun chime(kind: String, soft: Boolean = false) {
-        val f = when { kind.startsWith("in") -> 880.0; kind == "hold" -> 740.0; else -> 587.0 }
-        val base = if (bg.tihapauza.app.data.Prefs.voiceOn) .07 else .14
+    fun chime(kind: String, soft: Boolean = false, loud: Boolean = false) {
+        val f = when (kind) { "in" -> 880.0; "in2" -> 988.0; "in3" -> 1109.0; "hold" -> 740.0; else -> 587.0 }
+        val base = if (bg.tihapauza.app.data.Prefs.voiceOn && !loud) .07 else .14
         val vol = if (soft) base * .6 else base
         val dur = 1.4; val n = (RATE * dur).toInt(); val s = ShortArray(n)
         for (i in 0 until n) {
@@ -60,6 +60,25 @@ object Sound {
             val env = (t / 0.012).coerceAtMost(1.0) * exp(-t * 3.2)
             val v = sin(2 * PI * f * t) + .28 * sin(2 * PI * f * 2.01 * t) * exp(-t * 4.0) + .1 * sin(2 * PI * f * 3.0 * t) * exp(-t * 7.0)
             s[i] = (v * env * vol * 32767 * .75).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        play(s)
+    }
+    /**
+     * Мек звук, който води дъха без глас: при вдишване тонът плавно се изкачва и усилва,
+     * при издишване се спуска и затихва. Продължава цялата фаза.
+     */
+    fun swell(kind: String, dur: Double) {
+        val up = kind.startsWith("in")
+        val n = (RATE * dur).toInt(); val s = ShortArray(n)
+        val f0 = if (up) 330.0 else 494.0; val f1 = if (up) 494.0 else 330.0
+        var ph = 0.0; var ph2 = 0.0
+        for (i in 0 until n) {
+            val u = i.toDouble() / n
+            val f = f0 + (f1 - f0) * (u * u * (3 - 2 * u))
+            ph += 2 * PI * f / RATE; ph2 += 2 * PI * f * 1.5 / RATE
+            val env = sin(PI * u).let { if (up) it * (.5 + .5 * u) else it * (1 - .5 * u) }
+            val v = sin(ph) + .25 * sin(ph2)
+            s[i] = (v * env * .05 * 32767).toInt().coerceIn(-32767, 32767).toShort()
         }
         play(s)
     }

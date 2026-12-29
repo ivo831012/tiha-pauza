@@ -38,7 +38,7 @@ private fun DrawScope.line(col: Color, w: Float, vararg pts: Float, alpha: Float
 private fun DrawScope.dot(col: Color, x: Float, y: Float, r: Float, alpha: Float = 1f) = drawCircle(col, r, Offset(x, y), alpha = alpha)
 private fun DrawScope.oval(col: Color, cx: Float, cy: Float, rx: Float, ry: Float) = drawOval(col, Offset(cx - rx, cy - ry), Size(rx * 2, ry * 2))
 
-private fun isIn(phase: String) = phase == "in" || phase == "in2"
+private fun isIn(phase: String) = phase.startsWith("in")
 
 /* ---------- дробове ---------- */
 
@@ -47,30 +47,39 @@ private fun lungPath() = Path().apply {
     cubicTo(28f, 81f, 38f, 79f, 45f, 76f); cubicTo(47f, 66f, 46f, 50f, 45f, 40f); cubicTo(45f, 30f, 44f, 23f, 41f, 22f); close()
 }
 
-/** Дробовете се пълнят (b = 0…1), диафрагмата слиза, въздухът тече по трахеята. */
+/** Дробовете се пълнят като с течност (b = 0…1): нивото се вдига с вълничка, въздухът тече по трахеята. */
 fun DrawScope.lungsArt(p: Pal, b: Float, phase: String, t: Float) = box100 {
-    val torso = Path().apply { moveTo(14f, 100f); cubicTo(12f, 60f, 14f, 26f, 30f, 16f); lineTo(42f, 12f); cubicTo(44f, 4f, 56f, 4f, 58f, 12f); lineTo(70f, 16f); cubicTo(86f, 26f, 88f, 60f, 86f, 100f); close() }
-    drawPath(torso, p.surface)
-    val sx = .88f + .12f * b; val sy = .84f + .16f * b
-    val fill = lerp(lerp(p.accent, Color.White, .62f), p.accent, b * .9f)
     val lung = lungPath()
+    val line = p.ink.copy(alpha = .55f)
+    val level = 79f - 56f * b
+    // спомагателни линии за нивата
+    for (y in listOf(36f, 50f, 64f)) {
+        var x = 14f; while (x < 86f) { drawLine(p.muted, Offset(x, y), Offset(x + 2.4f, y), .5f, alpha = .45f); x += 4.6f }
+    }
     for (m in listOf(1f, -1f)) {
-        withTransform({ if (m < 0) scale(-1f, 1f, Offset(50f, 50f)); scale(sx, sy, Offset(43f, 22f)) }) {
-            drawPath(lung, fill)
-            val tree = Path().apply {
-                moveTo(44f, 40f); quadraticTo(36f, 46f, 30f, 58f); moveTo(38f, 48f); quadraticTo(34f, 40f, 32f, 34f)
-                moveTo(34f, 53f); quadraticTo(28f, 64f, 30f, 72f); moveTo(40f, 46f); quadraticTo(40f, 60f, 38f, 70f)
+        withTransform({ if (m < 0) scale(-1f, 1f, Offset(50f, 50f)) }) {
+            drawPath(lung, p.surface.copy(alpha = .55f))
+            clipPath(lung) {
+                val wave = Path().apply {
+                    moveTo(10f, 100f); lineTo(10f, level)
+                    var x = 10f; while (x <= 50f) { lineTo(x, level + sin((x / 9f + t * 5f * m).toDouble()).toFloat() * (1.2f + 1.4f * (1 - b))); x += 1f }
+                    lineTo(50f, 100f); close()
+                }
+                drawPath(wave, Brush.verticalGradient(listOf(lerp(p.accent, Color.White, .35f), p.accent), startY = level, endY = 82f))
+                drawLine(Color.White.copy(alpha = .6f), Offset(10f, level), Offset(50f, level), .8f)
             }
-            drawPath(tree, Color.White, alpha = .55f, style = Stroke(1.3f, cap = StrokeCap.Round))
+            drawPath(lung, line, style = Stroke(1.4f))
+            val tree = Path().apply { moveTo(44f, 41f); quadraticTo(38f, 44f, 31f, 50f); moveTo(38f, 45f); lineTo(34f, 38f); moveTo(35f, 48f); lineTo(36f, 56f) }
+            drawPath(tree, line, style = Stroke(1.1f, cap = StrokeCap.Round))
         }
     }
-    val pipe = Path().apply { moveTo(50f, 4f); lineTo(50f, 34f); quadraticTo(50f, 38f, 44f, 41f); moveTo(50f, 34f); quadraticTo(50f, 38f, 56f, 41f) }
-    drawPath(pipe, lerp(p.accent, Color.White, .45f), style = Stroke(4.5f, cap = StrokeCap.Round))
-    val dy = 80f + 6f * b; val lift = 8f + 2f * (1 - b)
-    drawPath(Path().apply { moveTo(16f, dy + 4); cubicTo(30f, dy - lift, 70f, dy - lift, 84f, dy + 4) }, p.muted, alpha = .5f, style = Stroke(1.6f, cap = StrokeCap.Round))
-    if (phase != "hold" && phase.isNotEmpty()) for (j in 0 until 5) {
-        var u = (t * .8f + j / 5f) % 1f; if (!isIn(phase)) u = 1 - u
-        dot(Color.White, 50f, -2f + u * 38f, 1.6f, (.9f * sin(u * PI)).toFloat())
+    // трахея с пръстенчета
+    drawLine(line, Offset(48f, 4f), Offset(48f, 32f), 1.2f); drawLine(line, Offset(52f, 4f), Offset(52f, 32f), 1.2f)
+    var y = 7f; while (y < 31f) { drawLine(line, Offset(48f, y), Offset(52f, y), .9f); y += 4f }
+    drawPath(Path().apply { moveTo(48f, 32f); quadraticTo(47f, 37f, 43f, 40f); moveTo(52f, 32f); quadraticTo(53f, 37f, 57f, 40f) }, line, style = Stroke(1.2f, cap = StrokeCap.Round))
+    if (phase != "hold" && phase.isNotEmpty()) for (j in 0 until 4) {
+        var u = (t * .9f + j / 4f) % 1f; if (!isIn(phase)) u = 1 - u
+        dot(p.accent, 50f, 2f + u * 30f, 1.3f, (.9f * sin(u * PI)).toFloat())
     }
 }
 
