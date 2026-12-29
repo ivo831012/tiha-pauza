@@ -70,7 +70,7 @@ fun fmt(sec: Double): String { val s = ceil(sec.coerceAtLeast(0.0)).toInt(); ret
 
 private fun pattern() = Content.patterns.firstOrNull { it.id == Prefs.breathPat } ?: Content.patterns.first()
 private fun durLabel(p: Pattern) = if (p.id == "ladder") "6 нива" else if (p.special) "${Prefs.whRounds} рунда × ${Prefs.whBreaths}" else DURS.firstOrNull { it.first == Prefs.breathDur }?.second ?: "3 мин"
-private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to "още малко, отгоре", "in3" to "и последна глътка", "in4" to "кратка глътка през носа", "hum" to "устните са затворени, бръмчиш при издишване", "hold" to "спокойно, без напрежение", "out" to "бавно и докрай", "outm" to "през устата, с леко „шшш“")
+private val PHASE_SUB = mapOf("in" to "бавно, през носа", "in2" to "още малко, отгоре", "in3" to "и последна глътка", "in4" to "кратка глътка през носа", "hum" to "устните са затворени, хъмкаш „ммм“", "hold" to "спокойно, без напрежение", "out" to "бавно и докрай", "outm" to "през устата, с леко „шшш“")
 private fun phaseName(k: String) = Content.phaseName[k] ?: k
 private fun secs(x: Double) = if (x % 1.0 == 0.0) x.toInt().toString() else x.toString().replace('.', ',')
 
@@ -299,7 +299,7 @@ private fun BreathMap(phases: List<Phase>, idx: Int, f: Float, modifier: Modifie
         phases.forEachIndexed { i, ph ->
             val x0 = segs[i][0]; val x1 = segs[i][1]
             if (x1 - x0 > 26.dp.toPx()) {
-                val label = if (ins > 1 && ph.kind.startsWith("in")) "глътка" else if (ph.kind == "hum") "бръмчене" else (Content.phaseName[ph.kind] ?: ph.kind).substringBefore(' ').lowercase()
+                val label = if (ins > 1 && ph.kind.startsWith("in")) "глътка" else if (ph.kind == "hum") "хъмкане" else (Content.phaseName[ph.kind] ?: ph.kind).substringBefore(' ').lowercase()
                 val r = tm.measure(label, androidx.compose.ui.text.TextStyle(color = if (i == idx) pl.accent else pl.muted, fontSize = 11.sp, fontFamily = Body))
                 drawText(r, topLeft = androidx.compose.ui.geometry.Offset((x0 + x1) / 2 - r.size.width / 2, y(maxOf(segs[i][2], segs[i][3])) - r.size.height - 2.dp.toPx()))
             }
